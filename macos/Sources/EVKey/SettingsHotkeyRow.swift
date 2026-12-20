@@ -12,6 +12,7 @@ struct SettingsHotkeyRow: View {
     var conflictNames: [String: String] = [:]
     var allowsModifierOnly = false
 
+    @ObservedObject private var state = AppState.shared
     @State private var message: String?
     @State private var monitor: Any?
 

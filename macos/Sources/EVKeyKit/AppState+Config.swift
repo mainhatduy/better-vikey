@@ -42,7 +42,7 @@ public extension AppState {
     }
 
     func openGitHub() {
-        guard let url = URL(string: "https://github.com/ngocnc/EVKey") else { return }
+        guard let url = URL(string: "https://github.com/mainhatduy/better-vikey") else { return }
         NSWorkspace.shared.open(url)
     }
 

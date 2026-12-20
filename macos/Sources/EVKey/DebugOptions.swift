@@ -1,4 +1,5 @@
 import AppKit
+import EVKeyKit
 import Foundation
 
 /// Launch switches for screenshots. `EVKEY_DEBUG_SHOW=popup|settings|banner` opens that surface at launch;
@@ -8,6 +9,7 @@ enum DebugOptions {
     static let bannerApp: String? = ProcessInfo.processInfo.environment["EVKEY_DEBUG_BANNER"]
     static let tab: String? = ProcessInfo.processInfo.environment["EVKEY_DEBUG_TAB"]
     static let screenshotPath: String? = ProcessInfo.processInfo.environment["EVKEY_DEBUG_SCREENSHOT"]
+    static let language: UILanguage? = ProcessInfo.processInfo.environment["EVKEY_DEBUG_LANG"].flatMap(UILanguage.init(rawValue:))
 
     /// `--settings` or `EVKEY_DEBUG_SHOW=settings` opens Bảng điều khiển at launch.
     static var opensSettingsAtLaunch: Bool {
