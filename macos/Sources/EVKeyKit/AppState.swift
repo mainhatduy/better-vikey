@@ -41,6 +41,7 @@ public final class AppState: ObservableObject {
     private var secureTimer: Timer?
     private let foreground = ForegroundWatcher()
     private let omnibox = ChromeOmniboxDetector()
+    private let spotlight = SpotlightDetector()
 
     private init() {
         UIStrings.language = settings.uiLanguage
@@ -65,12 +66,14 @@ public final class AppState: ObservableObject {
             core: session,
             secure: monitor,
             omnibox: omnibox,
+            spotlight: spotlight,
             onHotkeyToggle: { Task { @MainActor in AppState.shared.syncMode(); AppState.shared.playToggleSound() } },
             onAccessibility: { trusted in Task { @MainActor in AppState.shared.setTrusted(trusted) } }
         )
         tapHost = host
         host.start()
 
+        spotlight.start()
         foreground.start(core: session, omnibox: omnibox) { app in
             Task { @MainActor in
                 AppState.shared.lastApp = app
@@ -119,5 +122,6 @@ public final class AppState: ObservableObject {
         guard accessibilityTrusted != trusted else { return }
         accessibilityTrusted = trusted
         omnibox.activate(trusted ? NSWorkspace.shared.frontmostApplication : nil)
+        spotlight.setTrusted(trusted)
     }
 }

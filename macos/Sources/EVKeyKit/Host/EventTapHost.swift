@@ -13,6 +13,7 @@ final class EventTapHost {
     private let onHotkeyToggle: () -> Void
     private let onAccessibility: (Bool) -> Void
     private let omnibox: ChromeOmniboxDetector
+    private let spotlight: SpotlightDetector
     // Written once on the tap thread before the run loop starts; the watchdog captures its own copy.
     private var tapPort: CFMachPort?
     private var watchdog: DispatchSourceTimer?
@@ -21,12 +22,14 @@ final class EventTapHost {
         core: CoreSession,
         secure: SecureInputMonitor,
         omnibox: ChromeOmniboxDetector,
+        spotlight: SpotlightDetector,
         onHotkeyToggle: @escaping () -> Void,
         onAccessibility: @escaping (Bool) -> Void
     ) {
         self.core = core
         self.secure = secure
         self.omnibox = omnibox
+        self.spotlight = spotlight
         self.onHotkeyToggle = onHotkeyToggle
         self.onAccessibility = onAccessibility
     }
@@ -146,7 +149,12 @@ final class EventTapHost {
                 return Unmanaged.passUnretained(event)
             }
             let target = event.getIntegerValueField(.eventTargetUnixProcessID)
-            if type == .keyDown && omnibox.matches(target: target) && edit.canSelect(vk: vk, flags: flags) {
+            if type == .keyDown, let spotlightElement = spotlight.focusedTextElement(target: target) {
+                if !AXTextInjector.apply(edit, to: spotlightElement, postTap: { $0.tapPostEvent(proxy) }) {
+                    let injector = KeyInjector { $0.tapPostEvent(proxy) }
+                    injector.apply(edit, strategy: edit.canSelect(vk: vk, flags: flags) ? .chromeOmnibox : .standard)
+                }
+            } else if type == .keyDown && omnibox.matches(target: target) && edit.canSelect(vk: vk, flags: flags) {
                 // Post at this tap so the replacement precedes the next queued physical key.
                 let injector = KeyInjector { $0.tapPostEvent(proxy) }
                 injector.apply(edit, strategy: .chromeOmnibox)
