@@ -221,6 +221,7 @@ public enum UIStrings {
         "hotkey.modifierOnly": ("Giữ ít nhất 2 phím bổ trợ hoặc thêm phím thường.", "Hold 2+ modifiers or add a key."),
         "hotkey.needKey": ("Thêm một phím thường.", "Add a regular key."),
         "hotkey.badKey": ("Chỉ nhận chữ, số, Space, F1–F12.", "Only letters, digits, Space, F1–F12."),
+        "hotkey.taken": ("Phím này đã dùng cho phím tắt khác.", "Already used by another hotkey."),
         "hotkey.takenBy": ("Đã dùng cho “%@”.", "Already used by “%@”."),
 
         // Hero / Status row

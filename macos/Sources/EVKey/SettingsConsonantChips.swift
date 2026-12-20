@@ -42,9 +42,6 @@ struct SettingsConsonantChips: View {
                     .font(.system(size: 12))
                     .foregroundStyle(tokens.danger)
             }
-            Text(UIStrings.tr("consonant.note"))
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
         }
         .padding(14)
     }

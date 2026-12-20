@@ -76,8 +76,9 @@ struct SettingsSidebar: View {
     }
 
     private func footer(tokens: Tokens) -> some View {
-        HStack(spacing: 8) {
-            Text("v\(state.version)")
+        let versionLabel = state.version.first?.isNumber == true ? "v\(state.version)" : state.version
+        return HStack(spacing: 8) {
+            Text(versionLabel)
                 .foregroundStyle(tokens.fgMuted)
             Text("·")
                 .foregroundStyle(tokens.fgMuted.opacity(0.6))

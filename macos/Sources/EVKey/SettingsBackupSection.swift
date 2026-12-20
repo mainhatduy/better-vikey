@@ -16,12 +16,12 @@ struct SettingsBackupSection: View {
             SettingsHeading(UIStrings.misc("backup.heading"))
             SettingsGroup {
                 SettingsActionRow(
-                    title: UIStrings.misc("backup.exportTitle"), subtitle: UIStrings.misc("backup.exportDesc")
+                    title: UIStrings.misc("backup.exportTitle"), subtitle: nil
                 ) {
                     Button(UIStrings.misc("backup.exportButton"), action: export)
                 }
                 SettingsActionRow(
-                    title: UIStrings.misc("backup.importTitle"), subtitle: UIStrings.misc("backup.importDesc")
+                    title: UIStrings.misc("backup.importTitle"), subtitle: nil
                 ) {
                     Button(UIStrings.misc("backup.importButton"), action: importConfig)
                 }

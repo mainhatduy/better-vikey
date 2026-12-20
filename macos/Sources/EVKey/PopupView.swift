@@ -70,7 +70,7 @@ struct PopupView: View {
 
             Rectangle().fill(tokens.separator).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 3)
 
-            PopupChoiceSection(title: UIStrings.tr("popup.codeTable"), choices: Self.tableChoices, selected: state.settings.codeTable) { table in
+            PopupChoiceSection(title: UIStrings.tr("popup.codeTable"), systemImage: "textformat.abc", choices: Self.tableChoices, selected: state.settings.codeTable) { table in
                 state.updateSettings { $0.codeTable = table }
             }
 

@@ -104,7 +104,7 @@ struct SettingsRowLabel: View {
                         .background(tokens.control, in: Capsule())
                 }
             }
-            if let subtitle {
+            if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.system(size: 11.5))
                     .foregroundStyle(tokens.fgMuted)

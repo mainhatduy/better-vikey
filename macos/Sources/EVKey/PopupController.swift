@@ -39,6 +39,9 @@ final class PopupController {
         NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification, object: panel)
             .sink { [weak self] _ in self?.clickedAway() }
             .store(in: &observers)
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel)
+            .sink { [weak self] _ in self?.reposition() }
+            .store(in: &observers)
     }
 
     /// Menu bar click: opens the popup under the item, or closes it when already open.

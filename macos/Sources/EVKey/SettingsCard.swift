@@ -78,8 +78,13 @@ struct SettingsCard<Content: View>: View {
 
 /// Hairline between rows that share one `SettingsCard`.
 struct SettingsDivider: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Divider().padding(.horizontal, 14)
+        Rectangle()
+            .fill(Tokens(scheme).separator)
+            .frame(height: 1)
+            .padding(.horizontal, 14)
     }
 }
 

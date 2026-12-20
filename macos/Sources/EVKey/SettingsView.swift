@@ -46,7 +46,8 @@ struct SettingsView: View {
         .glassBackdrop()
         .overlay(alignment: .topTrailing) {
             SettingsPinButton()
-                .padding(.trailing, 12)
+                .padding(.top, 6)
+                .padding(.trailing, 10)
                 .ignoresSafeArea(edges: .top)
         }
         .overlay {
