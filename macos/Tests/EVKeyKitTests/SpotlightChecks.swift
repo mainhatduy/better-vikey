@@ -178,37 +178,70 @@ func runSpotlightChecks() {
     check(clamped == AXTextEdit(text: "xab", caretUTF16: 1, trailingVK: nil),
           "{cursor} clamps cleanly at start of expandedText: got \(String(describing: clamped))")
 
-    // 8. State-machine transitions: enter once (false -> true), exit once (true -> false), unchanged emits nothing.
+    // 8. State-machine transitions & monotonic generation: enter once (false -> true), exit once (true -> false), unchanged emits nothing.
     let detector = SpotlightDetector()
     let safari = RunningAppInfo(bundleID: "com.apple.Safari", name: "Safari")
-    detector.noteWorkspaceApp(safari)
+    let g1 = detector.activateWorkspaceApp(safari)
+    check(g1 == 1, "first workspace activation increments generation to 1")
     check(detector.applyFocusState(false) == nil, "unchanged false -> false emits nothing")
-    check(detector.applyFocusState(true) == .entered(RunningAppInfo(bundleID: "com.apple.Spotlight", name: "Spotlight")),
+
+    let enter1 = detector.applyFocusState(true)
+    check(enter1?.transition == .entered(RunningAppInfo(bundleID: "com.apple.Spotlight", name: "Spotlight")),
           "false -> true emits entered Spotlight")
+    check(enter1?.generation == 2, "Spotlight enter increments generation to 2")
     check(detector.applyFocusState(true) == nil, "unchanged true -> true emits nothing")
-    check(detector.applyFocusState(false) == .exited(safari),
+
+    let exit1 = detector.applyFocusState(false)
+    check(exit1?.transition == .exited(safari),
           "true -> false emits exited to underlying workspace app")
+    check(exit1?.generation == 3, "Spotlight exit increments generation to 3")
     check(detector.applyFocusState(false) == nil, "second exit emits nothing")
 
-    // Workspace activation resets inSpotlight and updates underlying app.
-    _ = detector.applyFocusState(true)
+    // Workspace activation resets inSpotlight and updates underlying app with monotonic generation.
+    let enter2 = detector.applyFocusState(true)
+    check(enter2?.generation == 4, "re-enter Spotlight increments generation to 4")
     let terminal = RunningAppInfo(bundleID: "com.apple.Terminal", name: "Terminal")
-    detector.noteWorkspaceApp(terminal)
+    let g5 = detector.activateWorkspaceApp(terminal)
+    check(g5 == 5, "workspace activation increments generation to 5")
     check(detector.applyFocusState(false) == nil, "workspace activation resets inSpotlight to false")
-    check(detector.applyFocusState(true) == .entered(SpotlightDetector.canonicalAppInfo), "can re-enter Spotlight after workspace activation")
-    check(detector.applyFocusState(false) == .exited(terminal), "exit returns to latest workspace app")
+    let enter3 = detector.applyFocusState(true)
+    check(enter3?.transition == .entered(SpotlightDetector.canonicalAppInfo) && enter3?.generation == 6,
+          "can re-enter Spotlight after workspace activation with generation 6")
+    let exit3 = detector.applyFocusState(false)
+    check(exit3?.transition == .exited(terminal) && exit3?.generation == 7,
+          "exit returns to latest workspace app with generation 7")
 
-    // 9. Performance gating: steady-state typing skips check; shortcut/idle/inSpotlight arm checks.
-    let t0: UInt64 = 1_000_000_000
+    // 9. Performance gating: 1s armedUntil window, continuous typing after window, and clearing on Spotlight enter.
+    let t0: UInt64 = 10_000_000_000
     check(!detector.consumeFocusCheckDecision(now: t0, isShortcut: false), "first key in steady state does not check")
     check(!detector.consumeFocusCheckDecision(now: t0 + 50_000_000, isShortcut: false), "rapid typing (<0.5s) skips check")
-    check(!detector.consumeFocusCheckDecision(now: t0 + 100_000_000, isShortcut: true), "shortcut key arms next check")
-    check(detector.consumeFocusCheckDecision(now: t0 + 120_000_000, isShortcut: false), "key after shortcut runs check")
-    check(!detector.consumeFocusCheckDecision(now: t0 + 140_000_000, isShortcut: false), "steady typing after non-shortcut skips check")
-    check(detector.consumeFocusCheckDecision(now: t0 + 700_000_000, isShortcut: false), "idle pause >= 0.5s triggers check")
+
+    let tShortcut = t0 + 100_000_000
+    check(detector.consumeFocusCheckDecision(now: tShortcut, isShortcut: true), "shortcut key arms 1s window and checks")
+    check(detector.consumeFocusCheckDecision(now: tShortcut + 100_000_000, isShortcut: false),
+          "non-shortcut Shift at +100ms stays armed and checks")
+    check(detector.consumeFocusCheckDecision(now: tShortcut + 200_000_000, isShortcut: false),
+          "non-shortcut 'c' at +200ms stays armed and checks")
+    // Continuous keys every 100ms until past tShortcut + 1.1s.
+    var tStep = tShortcut + 300_000_000
+    while tStep <= tShortcut + 1_000_000_000 {
+        _ = detector.consumeFocusCheckDecision(now: tStep, isShortcut: false)
+        tStep += 100_000_000
+    }
+    check(!detector.consumeFocusCheckDecision(now: tShortcut + 1_100_000_000, isShortcut: false),
+          "after 1.1s with continuous typing, armed window expires and skips check")
+
+    // Entering Spotlight clears armedUntil so exiting Spotlight does not remain artificially armed.
+    let tReArm = tShortcut + 1_200_000_000
+    check(detector.consumeFocusCheckDecision(now: tReArm, isShortcut: true), "shortcut re-arms 1s window")
     _ = detector.applyFocusState(true)
-    check(detector.consumeFocusCheckDecision(now: t0 + 720_000_000, isShortcut: false), "while inSpotlight, keys check for exit")
+    check(detector.consumeFocusCheckDecision(now: tReArm + 50_000_000, isShortcut: false), "while inSpotlight, keys check for exit")
     _ = detector.applyFocusState(false)
+    check(!detector.consumeFocusCheckDecision(now: tReArm + 100_000_000, isShortcut: false),
+          "entering Spotlight cleared armedUntil, so post-exit rapid typing skips check")
+
+    // Idle pause >= 0.5s triggers check.
+    check(detector.consumeFocusCheckDecision(now: tReArm + 700_000_000, isShortcut: false), "idle pause >= 0.5s triggers check")
 
     // Shortcut key/modifier classification.
     check(SpotlightDetector.isShortcutKey(keycode: 53, flags: []), "Escape is shortcut key")

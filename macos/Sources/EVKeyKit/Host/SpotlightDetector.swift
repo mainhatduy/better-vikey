@@ -18,6 +18,7 @@ public final class SpotlightDetector {
     private static let secureSubrole = "AXSecureTextField"
     private static let emptyRefreshIntervalNs: UInt64 = 2_000_000_000
     static let idleArmIntervalNs: UInt64 = 500_000_000
+    static let armWindowNs: UInt64 = 1_000_000_000
     private static let periodicCheckIntervalNs: UInt64 = 350_000_000
     private static let shortcutKeycodes: Set<UInt16> = [
         36, 53, 76, // Return, Escape, Keypad Enter
@@ -75,21 +76,25 @@ public final class SpotlightDetector {
         var nonSpotlightPIDs: Set<pid_t> = []
         var lastRefreshUptime: UInt64 = 0
         var inSpotlight = false
-        var checkArmed = false
+        var armedUntil: UInt64 = 0
         var lastKeyUptime: UInt64 = 0
         var underlyingApp: RunningAppInfo?
+        var generation: UInt64 = 0
+        var core: CoreSession?
+        var onTransition: ((RunningAppInfo?, UInt64) -> Void)?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
+    private let transitionLock = NSLock()
     private let timerLock = OSAllocatedUnfairLock<DispatchSourceTimer?>(initialState: nil)
     private var launchObserver: NSObjectProtocol?
     private var terminateObserver: NSObjectProtocol?
-    private var core: CoreSession?
-    private var onTransition: ((RunningAppInfo?) -> Void)?
 
-    func start(core: CoreSession? = nil, onTransition: ((RunningAppInfo?) -> Void)? = nil) {
-        self.core = core
-        self.onTransition = onTransition
+    func start(core: CoreSession? = nil, onTransition: ((RunningAppInfo?, UInt64) -> Void)? = nil) {
+        state.withLock {
+            $0.core = core
+            $0.onTransition = onTransition
+        }
         let center = NSWorkspace.shared.notificationCenter
         launchObserver = center.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
@@ -122,33 +127,72 @@ public final class SpotlightDetector {
         reloadRunningPIDs()
     }
 
-    func noteWorkspaceApp(_ app: RunningAppInfo) {
-        let wasInSpotlight = state.withLock { s -> Bool in
+    @discardableResult
+    func activateWorkspaceApp(_ app: RunningAppInfo) -> UInt64 {
+        transitionLock.lock()
+        let (wasInSpotlight, gen, core, onTransition) = state.withLock {
+            s -> (Bool, UInt64, CoreSession?, ((RunningAppInfo?, UInt64) -> Void)?) in
             let previous = s.inSpotlight
             s.inSpotlight = false
             s.underlyingApp = app
-            return previous
+            s.generation &+= 1
+            return (previous, s.generation, s.core, s.onTransition)
         }
+        core?.setForeground(app.bundleID)
+        onTransition?(app, gen)
+        transitionLock.unlock()
         if wasInSpotlight {
             stopPeriodicCheck()
         }
+        return gen
     }
 
     func consumeFocusCheckDecision(now: UInt64, isShortcut: Bool) -> Bool {
         state.withLock { s in
             let idleElapsed = s.lastKeyUptime != 0 && now &- s.lastKeyUptime >= Self.idleArmIntervalNs
-            let shouldCheck = s.inSpotlight || s.checkArmed || idleElapsed
+            if isShortcut {
+                s.armedUntil = now &+ Self.armWindowNs
+            }
+            let shouldCheck = s.inSpotlight || now < s.armedUntil || idleElapsed
             s.lastKeyUptime = now
-            s.checkArmed = isShortcut
             return shouldCheck
         }
     }
 
-    func applyFocusState(_ focused: Bool) -> FocusTransition? {
-        state.withLock { s in
-            guard s.inSpotlight != focused else { return nil }
+    @discardableResult
+    func applyFocusState(_ focused: Bool) -> (transition: FocusTransition, generation: UInt64)? {
+        transitionLock.lock()
+        defer { transitionLock.unlock() }
+        let (result, core, onTransition) = state.withLock {
+            s -> ((FocusTransition, UInt64)?, CoreSession?, ((RunningAppInfo?, UInt64) -> Void)?) in
+            guard s.inSpotlight != focused else { return (nil, nil, nil) }
             s.inSpotlight = focused
-            return focused ? .entered(Self.canonicalAppInfo) : .exited(s.underlyingApp)
+            if focused {
+                s.armedUntil = 0
+            }
+            s.generation &+= 1
+            let transition: FocusTransition = focused ? .entered(Self.canonicalAppInfo) : .exited(s.underlyingApp)
+            return ((transition, s.generation), s.core, s.onTransition)
+        }
+        guard let (transition, gen) = result else { return nil }
+        switch transition {
+        case .entered(let info):
+            core?.setForeground(info.bundleID)
+            onTransition?(info, gen)
+        case .exited(let underlying):
+            core?.setForeground(underlying?.bundleID)
+            onTransition?(underlying, gen)
+        }
+        return (transition, gen)
+    }
+
+    private func applyAndScheduleFocus(_ focused: Bool) {
+        guard let (transition, _) = applyFocusState(focused) else { return }
+        switch transition {
+        case .entered:
+            startPeriodicCheck()
+        case .exited:
+            stopPeriodicCheck()
         }
     }
 
@@ -156,34 +200,18 @@ public final class SpotlightDetector {
         let now = DispatchTime.now().uptimeNanoseconds
         guard consumeFocusCheckDecision(now: now, isShortcut: isShortcut) else { return }
         let focused = isSpotlightFocused(target: target)
-        if let transition = applyFocusState(focused) {
-            handleTransition(transition)
-        }
+        applyAndScheduleFocus(focused)
     }
 
     func handleMouseClick() {
+        let now = DispatchTime.now().uptimeNanoseconds
         let wasInSpotlight = state.withLock { s -> Bool in
-            s.checkArmed = true
+            s.armedUntil = now &+ Self.armWindowNs
             return s.inSpotlight
         }
         guard wasInSpotlight else { return }
         let focused = isSpotlightFocused(target: 0)
-        if let transition = applyFocusState(focused) {
-            handleTransition(transition)
-        }
-    }
-
-    private func handleTransition(_ transition: FocusTransition) {
-        switch transition {
-        case .entered(let info):
-            startPeriodicCheck()
-            core?.setForeground(info.bundleID)
-            onTransition?(info)
-        case .exited(let underlying):
-            stopPeriodicCheck()
-            core?.setForeground(underlying?.bundleID)
-            onTransition?(underlying)
-        }
+        applyAndScheduleFocus(focused)
     }
 
     private func startPeriodicCheck() {
@@ -202,9 +230,7 @@ public final class SpotlightDetector {
                     return
                 }
                 let focused = self.isSpotlightFocused(target: 0)
-                if let transition = self.applyFocusState(focused) {
-                    self.handleTransition(transition)
-                }
+                self.applyAndScheduleFocus(focused)
             }
             source.resume()
             timer = source
@@ -224,10 +250,15 @@ public final class SpotlightDetector {
         if trusted {
             reloadRunningPIDs()
         } else {
+            transitionLock.lock()
             state.withLock {
                 $0.spotlightPIDs.removeAll()
                 $0.nonSpotlightPIDs.removeAll()
+                $0.armedUntil = 0
+                $0.inSpotlight = false
             }
+            transitionLock.unlock()
+            stopPeriodicCheck()
         }
     }
 

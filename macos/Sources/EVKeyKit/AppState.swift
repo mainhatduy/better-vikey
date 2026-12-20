@@ -42,6 +42,7 @@ public final class AppState: ObservableObject {
     private let foreground = ForegroundWatcher()
     private let omnibox = ChromeOmniboxDetector()
     private let spotlight = SpotlightDetector()
+    private var lastForegroundGeneration: UInt64 = 0
 
     private init() {
         UIStrings.language = settings.uiLanguage
@@ -70,23 +71,20 @@ public final class AppState: ObservableObject {
             onHotkeyToggle: { Task { @MainActor in AppState.shared.syncMode(); AppState.shared.playToggleSound() } },
             onAccessibility: { trusted in Task { @MainActor in AppState.shared.setTrusted(trusted) } }
         )
+        spotlight.start(core: session) { app, generation in
+            Task { @MainActor in
+                let state = AppState.shared
+                guard generation >= state.lastForegroundGeneration else { return }
+                state.lastForegroundGeneration = generation
+                state.lastApp = app
+                // set_foreground may have restored Spotlight's or the workspace app's remembered Mode.
+                state.syncMode()
+            }
+        }
+        foreground.start(omnibox: omnibox, spotlight: spotlight)
+
         tapHost = host
         host.start()
-
-        spotlight.start(core: session) { app in
-            Task { @MainActor in
-                AppState.shared.lastApp = app
-                // set_foreground may have restored Spotlight's or the workspace app's remembered Mode.
-                AppState.shared.syncMode()
-            }
-        }
-        foreground.start(core: session, omnibox: omnibox, spotlight: spotlight) { app in
-            Task { @MainActor in
-                AppState.shared.lastApp = app
-                // set_foreground may have restored this app's remembered Mode (remember_app_mode).
-                AppState.shared.syncMode()
-            }
-        }
     }
 
     public func setEnglish(_ on: Bool) {
