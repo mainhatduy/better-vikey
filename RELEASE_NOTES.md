@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.0.4
+
+### Tiếng Việt
+
+- Gỡ mục chọn **Ngôn ngữ** khỏi popup thanh menu để giao diện popup gọn hơn; việc đổi ngôn ngữ giao diện (`Tiếng Việt` / `English`) giữ riêng trong *Cài đặt → Hệ thống*.
+- Cập nhật hướng dẫn tương ứng trong `README.md` và `README.en.md`.
+
+### English
+
+- Remove the **Language** picker from the Menu Bar popup to keep the popup cleaner; UI language switching (`Tiếng Việt` / `English`) remains in *Settings → System*.
+- Update `README.md` and `README.en.md` accordingly.
+
 ## v0.0.3
 
 ### Tiếng Việt
