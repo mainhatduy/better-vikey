@@ -151,8 +151,9 @@ final class EventTapHost {
             let target = event.getIntegerValueField(.eventTargetUnixProcessID)
             if type == .keyDown, let spotlightElement = spotlight.focusedTextElement(target: target) {
                 if !AXTextInjector.apply(edit, to: spotlightElement, postTap: { $0.tapPostEvent(proxy) }) {
-                    let injector = KeyInjector { $0.tapPostEvent(proxy) }
-                    injector.apply(edit, strategy: edit.canSelect(vk: vk, flags: flags) ? .chromeOmnibox : .standard)
+                    // Fall back to standard U+202F + backspaces at this tap; AppKit's forward-selected
+                    // inline completion collapses on the first Shift+Left instead of extending left.
+                    KeyInjector { $0.tapPostEvent(proxy) }.apply(edit, strategy: .standard)
                 }
             } else if type == .keyDown && omnibox.matches(target: target) && edit.canSelect(vk: vk, flags: flags) {
                 // Post at this tap so the replacement precedes the next queued physical key.

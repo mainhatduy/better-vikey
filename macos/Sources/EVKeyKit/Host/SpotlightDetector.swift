@@ -6,10 +6,25 @@ import os
 /// `NSWorkspace` activation notifications, since Spotlight runs as an `LSUIElement` panel.
 /// All mutable PID state is lock-protected so the event tap never races with main-thread updates.
 final class SpotlightDetector {
-    static let bundleIDs: Set<String> = ["com.apple.Spotlight", "com.apple.campo"]
+    static let bundleIDs: Set<String> = [
+        "com.apple.Spotlight",
+        "com.apple.campo",
+        "com.apple.CampoRemoteService",
+    ]
     private static let textRoles: Set<String> = ["AXTextField", "AXSearchField", "AXComboBox", "AXTextArea"]
     private static let secureSubrole = "AXSecureTextField"
     private static let emptyRefreshIntervalNs: UInt64 = 2_000_000_000
+
+    static func shouldProbeFocusedElement(
+        target: Int64,
+        isSpotlightTarget: Bool,
+        hasVisibleWindow: () -> Bool
+    ) -> Bool {
+        if target > 0 && isSpotlightTarget {
+            return true
+        }
+        return hasVisibleWindow()
+    }
 
     static func isSpotlightBundleID(_ id: String?) -> Bool {
         guard let id else { return false }
@@ -71,16 +86,24 @@ final class SpotlightDetector {
     }
 
     /// Returns the focused Spotlight text `AXUIElement` only when the current key edit targets Spotlight.
-    /// Steady-state typing in non-Spotlight apps returns `nil` in O(1) without AX or window-list calls.
+    /// Because Spotlight is an `LSUIElement` panel, `eventTargetUnixProcessID` at `headInsertEventTap`
+    /// can still report the underlying active app's PID (or `<= 0`) while Spotlight has focus.
     func focusedTextElement(target: Int64) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
-        if target > 0 {
-            let pid = pid_t(target)
-            guard isSpotlightPID(pid) else { return nil }
-            return readFocusedSpotlightElement()
-        }
+        let isSpotlightTarget = target > 0 && isSpotlightPID(pid_t(target))
+        let shouldProbe = Self.shouldProbeFocusedElement(
+            target: target,
+            isSpotlightTarget: isSpotlightTarget,
+            hasVisibleWindow: {
+                let pids = currentSpotlightPIDs()
+                return !pids.isEmpty && hasVisibleSpotlightWindow(pids: pids)
+            }
+        )
+        guard shouldProbe else { return nil }
+        return readFocusedSpotlightElement()
+    }
 
-        // target <= 0: refresh Spotlight PIDs if any tracked PID died or if empty on a throttled interval.
+    private func currentSpotlightPIDs() -> Set<pid_t> {
         let now = DispatchTime.now().uptimeNanoseconds
         var pids = state.withLock { s -> Set<pid_t> in
             if s.spotlightPIDs.isEmpty && now &- s.lastRefreshUptime >= Self.emptyRefreshIntervalNs {
@@ -94,8 +117,7 @@ final class SpotlightDetector {
             reloadRunningPIDs()
             pids = state.withLock { $0.spotlightPIDs }
         }
-        guard !pids.isEmpty, hasVisibleSpotlightWindow(pids: pids) else { return nil }
-        return readFocusedSpotlightElement()
+        return pids
     }
 
     private func isSpotlightPID(_ pid: pid_t) -> Bool {
@@ -139,9 +161,9 @@ final class SpotlightDetector {
         }
         for info in list {
             guard let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  pids.contains(owner),
                   let alpha = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
-                  alpha > 0 else {
+                  alpha > 0,
+                  pids.contains(owner) || isSpotlightPID(owner) else {
                 continue
             }
             return true

@@ -28,12 +28,40 @@ private func applyThroughCore(_ keys: String, session: CoreSession, initial: Str
 }
 
 func runSpotlightChecks() {
-    // 1. Bundle ID matching: Spotlight + macOS 27 Siri AI (com.apple.campo), excluding unrelated IDs.
+    // 1. Bundle ID matching: Spotlight + macOS 27 Siri AI (com.apple.campo, com.apple.CampoRemoteService), excluding unrelated IDs.
     check(SpotlightDetector.isSpotlightBundleID("com.apple.Spotlight"), "matches com.apple.Spotlight")
     check(SpotlightDetector.isSpotlightBundleID("com.apple.campo"), "matches com.apple.campo")
+    check(SpotlightDetector.isSpotlightBundleID("com.apple.CampoRemoteService"), "matches com.apple.CampoRemoteService")
     check(!SpotlightDetector.isSpotlightBundleID("com.google.Chrome"), "excludes Chrome")
     check(!SpotlightDetector.isSpotlightBundleID("com.apple.Safari"), "excludes Safari")
     check(!SpotlightDetector.isSpotlightBundleID(nil), "excludes nil bundle ID")
+
+    // 1b. Non-activating panel detection when eventTargetUnixProcessID points to underlying app.
+    check(
+        SpotlightDetector.shouldProbeFocusedElement(target: 4030, isSpotlightTarget: false, hasVisibleWindow: { true }),
+        "probes Spotlight focus even when target > 0 is underlying non-Spotlight PID and Spotlight window is visible"
+    )
+    check(
+        !SpotlightDetector.shouldProbeFocusedElement(target: 4030, isSpotlightTarget: false, hasVisibleWindow: { false }),
+        "skips AX probe when target > 0 is non-Spotlight PID and no Spotlight window is visible"
+    )
+    var windowCheckCalled = false
+    check(
+        SpotlightDetector.shouldProbeFocusedElement(target: 711, isSpotlightTarget: true, hasVisibleWindow: {
+            windowCheckCalled = true
+            return false
+        }),
+        "probes directly when target > 0 is Spotlight PID"
+    )
+    check(!windowCheckCalled, "does not query window list when target > 0 is already a Spotlight PID")
+    check(
+        SpotlightDetector.shouldProbeFocusedElement(target: 0, isSpotlightTarget: false, hasVisibleWindow: { true }),
+        "probes when target <= 0 and Spotlight window is visible"
+    )
+    check(
+        !SpotlightDetector.shouldProbeFocusedElement(target: 0, isSpotlightTarget: false, hasVisibleWindow: { false }),
+        "skips probe when target <= 0 and no Spotlight window is visible"
+    )
 
     // 2. p+h+o+t+o with inline autocomplete ("photos", selected range 4..6 -> "phôt").
     let photoEdit = TextEdit(prefixEmptyChar: true, backspaces: 3, text: Array("ôt".utf16), resend: nil)
@@ -58,6 +86,8 @@ func runSpotlightChecks() {
     defer { try? FileManager.default.removeItem(at: dir) }
     guard let session = CoreSession(directory: dir.path) else { return check(false, "spotlight test session") }
 
+    session.mouseClick()
+    check(applyThroughCore("cais", session: session) == "cái", "CoreSession first-word cais -> cái")
     session.mouseClick()
     check(applyThroughCore("photo", session: session) == "phôt", "CoreSession photo -> phôt")
     session.mouseClick()
