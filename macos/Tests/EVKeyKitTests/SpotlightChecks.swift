@@ -36,6 +36,15 @@ func runSpotlightChecks() {
     check(!SpotlightDetector.isSpotlightBundleID("com.apple.Safari"), "excludes Safari")
     check(!SpotlightDetector.isSpotlightBundleID(nil), "excludes nil bundle ID")
 
+    // 1a. Canonical Spotlight identity and bundle ID mapping.
+    check(SpotlightDetector.canonicalBundleID == "com.apple.Spotlight", "canonical bundle ID is com.apple.Spotlight")
+    check(SpotlightDetector.canonicalAppName == "Spotlight", "canonical app name is Spotlight")
+    check(SpotlightDetector.canonicalBundleID(for: "com.apple.Spotlight") == "com.apple.Spotlight", "maps Spotlight -> canonical")
+    check(SpotlightDetector.canonicalBundleID(for: "com.apple.campo") == "com.apple.Spotlight", "maps campo -> canonical")
+    check(SpotlightDetector.canonicalBundleID(for: "com.apple.CampoRemoteService") == "com.apple.Spotlight", "maps CampoRemoteService -> canonical")
+    check(SpotlightDetector.canonicalBundleID(for: "com.apple.Safari") == "com.apple.Safari", "preserves non-Spotlight bundle ID")
+    check(SpotlightDetector.canonicalBundleID(for: nil) == nil, "preserves nil bundle ID")
+
     // 1b. Non-activating panel detection when eventTargetUnixProcessID points to underlying app.
     check(
         SpotlightDetector.shouldProbeFocusedElement(target: 4030, isSpotlightTarget: false, hasVisibleWindow: { true }),
@@ -168,4 +177,106 @@ func runSpotlightChecks() {
     )
     check(clamped == AXTextEdit(text: "xab", caretUTF16: 1, trailingVK: nil),
           "{cursor} clamps cleanly at start of expandedText: got \(String(describing: clamped))")
+
+    // 8. State-machine transitions: enter once (false -> true), exit once (true -> false), unchanged emits nothing.
+    let detector = SpotlightDetector()
+    let safari = RunningAppInfo(bundleID: "com.apple.Safari", name: "Safari")
+    detector.noteWorkspaceApp(safari)
+    check(detector.applyFocusState(false) == nil, "unchanged false -> false emits nothing")
+    check(detector.applyFocusState(true) == .entered(RunningAppInfo(bundleID: "com.apple.Spotlight", name: "Spotlight")),
+          "false -> true emits entered Spotlight")
+    check(detector.applyFocusState(true) == nil, "unchanged true -> true emits nothing")
+    check(detector.applyFocusState(false) == .exited(safari),
+          "true -> false emits exited to underlying workspace app")
+    check(detector.applyFocusState(false) == nil, "second exit emits nothing")
+
+    // Workspace activation resets inSpotlight and updates underlying app.
+    _ = detector.applyFocusState(true)
+    let terminal = RunningAppInfo(bundleID: "com.apple.Terminal", name: "Terminal")
+    detector.noteWorkspaceApp(terminal)
+    check(detector.applyFocusState(false) == nil, "workspace activation resets inSpotlight to false")
+    check(detector.applyFocusState(true) == .entered(SpotlightDetector.canonicalAppInfo), "can re-enter Spotlight after workspace activation")
+    check(detector.applyFocusState(false) == .exited(terminal), "exit returns to latest workspace app")
+
+    // 9. Performance gating: steady-state typing skips check; shortcut/idle/inSpotlight arm checks.
+    let t0: UInt64 = 1_000_000_000
+    check(!detector.consumeFocusCheckDecision(now: t0, isShortcut: false), "first key in steady state does not check")
+    check(!detector.consumeFocusCheckDecision(now: t0 + 50_000_000, isShortcut: false), "rapid typing (<0.5s) skips check")
+    check(!detector.consumeFocusCheckDecision(now: t0 + 100_000_000, isShortcut: true), "shortcut key arms next check")
+    check(detector.consumeFocusCheckDecision(now: t0 + 120_000_000, isShortcut: false), "key after shortcut runs check")
+    check(!detector.consumeFocusCheckDecision(now: t0 + 140_000_000, isShortcut: false), "steady typing after non-shortcut skips check")
+    check(detector.consumeFocusCheckDecision(now: t0 + 700_000_000, isShortcut: false), "idle pause >= 0.5s triggers check")
+    _ = detector.applyFocusState(true)
+    check(detector.consumeFocusCheckDecision(now: t0 + 720_000_000, isShortcut: false), "while inSpotlight, keys check for exit")
+    _ = detector.applyFocusState(false)
+
+    // Shortcut key/modifier classification.
+    check(SpotlightDetector.isShortcutKey(keycode: 53, flags: []), "Escape is shortcut key")
+    check(SpotlightDetector.isShortcutKey(keycode: 36, flags: []), "Return is shortcut key")
+    check(SpotlightDetector.isShortcutKey(keycode: 122, flags: []), "F1 is shortcut key")
+    check(SpotlightDetector.isShortcutKey(keycode: 49, flags: .maskCommand), "Cmd+Space is shortcut key")
+    check(SpotlightDetector.isShortcutKey(keycode: 49, flags: .maskSecondaryFn), "Fn+Space is shortcut key")
+    check(!SpotlightDetector.isShortcutKey(keycode: 0, flags: []), "plain 'a' is not shortcut key")
+    check(SpotlightDetector.isShortcutModifier(vk: 0x5B, flags: []), "Command modifier is shortcut modifier")
+    check(!SpotlightDetector.isShortcutModifier(vk: 0xA0, flags: .maskShift), "Shift alone is not shortcut modifier")
+
+    // 10. CoreSession per-app mode switching (remember_app_mode = true):
+    // normal app Vietnamese -> Spotlight English -> normal app Vietnamese.
+    let modeDir = FileManager.default.temporaryDirectory.appendingPathComponent("evkey-spotlight-modes-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: modeDir) }
+    do {
+        try FileManager.default.createDirectory(at: modeDir, withIntermediateDirectories: true)
+        var modeSettings = EVSettings.defaults
+        modeSettings.rememberAppMode = true
+        try SettingsStore.save(directory: modeDir.path, settings: modeSettings, macros: [:])
+        guard let modeSession = CoreSession(directory: modeDir.path) else {
+            return check(false, "per-app mode CoreSession init")
+        }
+        modeSession.setForeground("com.apple.Safari")
+        modeSession.setEnglish(false)
+        check(applyThroughCore("cais", session: modeSession) == "cái", "normal app types Vietnamese before Spotlight")
+
+        modeSession.setForeground(SpotlightDetector.canonicalBundleID)
+        modeSession.setEnglish(true)
+        check(applyThroughCore("cais", session: modeSession) == "cais", "Spotlight in English mode passes through")
+
+        modeSession.setForeground("com.apple.Safari")
+        check(!modeSession.isEnglish, "returning to Safari restores Vietnamese mode")
+        check(applyThroughCore("cais", session: modeSession) == "cái", "Safari resumes Vietnamese typing")
+
+        modeSession.setForeground(SpotlightDetector.canonicalBundleID)
+        check(modeSession.isEnglish, "re-entering Spotlight restores Spotlight English mode")
+        check(applyThroughCore("cais", session: modeSession) == "cais", "Spotlight keeps English mode on re-entry")
+
+        // Switch Spotlight to Vietnamese mode and verify cais -> cái, photo -> phôt.
+        modeSession.setEnglish(false)
+        check(applyThroughCore("cais", session: modeSession) == "cái", "Spotlight Vietnamese mode: cais -> cái")
+        modeSession.mouseClick()
+        check(applyThroughCore("photo", session: modeSession) == "phôt", "Spotlight Vietnamese mode: photo -> phôt")
+    } catch {
+        check(false, "per-app mode test threw: \(error)")
+    }
+
+    // 11. CoreSession exclusion with com.apple.Spotlight in excluded_apps_macos.
+    let exclDir = FileManager.default.temporaryDirectory.appendingPathComponent("evkey-spotlight-excl-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: exclDir) }
+    do {
+        try FileManager.default.createDirectory(at: exclDir, withIntermediateDirectories: true)
+        var exclSettings = EVSettings.defaults
+        exclSettings.excludedAppsMacos = [SpotlightDetector.canonicalBundleID]
+        try SettingsStore.save(directory: exclDir.path, settings: exclSettings, macros: [:])
+        guard let exclSession = CoreSession(directory: exclDir.path) else {
+            return check(false, "excluded app CoreSession init")
+        }
+        exclSession.setForeground("com.apple.Safari")
+        check(applyThroughCore("cais", session: exclSession) == "cái", "non-excluded normal app converts cais -> cái")
+
+        exclSession.setForeground(SpotlightDetector.canonicalBundleID)
+        check(applyThroughCore("cais", session: exclSession) == "cais", "excluded Spotlight passes cais through")
+
+        exclSession.setForeground("com.apple.Safari")
+        check(applyThroughCore("cais", session: exclSession) == "cái", "returning to normal app converts cais -> cái again")
+    } catch {
+        check(false, "excluded app test threw: \(error)")
+    }
 }

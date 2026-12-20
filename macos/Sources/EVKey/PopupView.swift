@@ -119,8 +119,14 @@ struct PopupView: View {
     }
 
     private var excludedApp: String? {
-        guard let app = state.lastApp, state.settings.excludedAppsMacos.contains(app.bundleID) else { return nil }
-        return app.name
+        guard let app = state.lastApp else { return nil }
+        let canonical = SpotlightDetector.canonicalBundleID(for: app.bundleID) ?? app.bundleID
+        let excluded = state.settings.excludedAppsMacos.contains {
+            (SpotlightDetector.canonicalBundleID(for: $0) ?? $0)
+                .caseInsensitiveCompare(canonical) == .orderedSame
+        }
+        guard excluded else { return nil }
+        return SpotlightDetector.isSpotlightBundleID(canonical) ? SpotlightDetector.canonicalAppName : app.name
     }
 
     private func openSettings(_ tab: SettingsTab?) {

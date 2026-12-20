@@ -70,7 +70,7 @@ struct SettingsAppsTab: View {
                     .interpolation(.high)
                     .frame(width: 24, height: 24)
             } else {
-                Image(systemName: "app.dashed")
+                Image(systemName: SpotlightDetector.isSpotlightBundleID(bundleID) ? "magnifyingglass" : "app.dashed")
                     .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .frame(width: 24, height: 24)
@@ -98,12 +98,18 @@ struct SettingsAppsTab: View {
     }
 
     private func appInfo(for bundleID: String) -> (name: String, icon: NSImage?) {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            let name = FileManager.default.displayName(atPath: url.path)
+        let lookupID = SpotlightDetector.canonicalBundleID(for: bundleID) ?? bundleID
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: lookupID) {
+            let name = SpotlightDetector.isSpotlightBundleID(lookupID)
+                ? SpotlightDetector.canonicalAppName
+                : FileManager.default.displayName(atPath: url.path)
             let icon = NSWorkspace.shared.icon(forFile: url.path)
             return (name, icon)
         }
-        if let running = state.runningApps().first(where: { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }) {
+        if SpotlightDetector.isSpotlightBundleID(lookupID) {
+            return (SpotlightDetector.canonicalAppName, nil)
+        }
+        if let running = state.runningApps().first(where: { $0.bundleID.caseInsensitiveCompare(lookupID) == .orderedSame }) {
             return (running.name, nil)
         }
         return (bundleID, nil)
@@ -118,9 +124,13 @@ struct SettingsAppsTab: View {
 
     private func add(_ bundleID: String) {
         notice = nil
+        let canonical = SpotlightDetector.canonicalBundleID(for: bundleID) ?? bundleID
         var list = state.settings.excludedAppsMacos
-        if !list.contains(where: { $0.caseInsensitiveCompare(bundleID) == .orderedSame }) {
-            list.append(bundleID)
+        if !list.contains(where: {
+            (SpotlightDetector.canonicalBundleID(for: $0) ?? $0)
+                .caseInsensitiveCompare(canonical) == .orderedSame
+        }) {
+            list.append(canonical)
             state.updateSettings { $0.excludedAppsMacos = list }
         }
     }

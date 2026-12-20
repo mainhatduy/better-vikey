@@ -73,8 +73,14 @@ public final class AppState: ObservableObject {
         tapHost = host
         host.start()
 
-        spotlight.start()
-        foreground.start(core: session, omnibox: omnibox) { app in
+        spotlight.start(core: session) { app in
+            Task { @MainActor in
+                AppState.shared.lastApp = app
+                // set_foreground may have restored Spotlight's or the workspace app's remembered Mode.
+                AppState.shared.syncMode()
+            }
+        }
+        foreground.start(core: session, omnibox: omnibox, spotlight: spotlight) { app in
             Task { @MainActor in
                 AppState.shared.lastApp = app
                 // set_foreground may have restored this app's remembered Mode (remember_app_mode).
