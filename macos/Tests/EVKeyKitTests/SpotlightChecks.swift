@@ -118,4 +118,24 @@ func runSpotlightChecks() {
     )
     check(vkResend == AXTextEdit(text: "ac", caretUTF16: 2, trailingVK: 0x0D),
           "resend .vk preserved as trailingVK: got \(String(describing: vkResend))")
+
+    // 6. Combining mark merged with prefix ("a" + "\u{0301}" -> caretUTF16 == 2).
+    let combiningEdit = TextEdit(prefixEmptyChar: false, backspaces: 0, text: [0x0301], resend: nil)
+    let combining = AXTextEdit.compute(
+        currentText: "a",
+        selectedRange: CFRange(location: 1, length: 0),
+        edit: combiningEdit
+    )
+    check(combining == AXTextEdit(text: "a\u{0301}", caretUTF16: 2, trailingVK: nil),
+          "combining mark merges without caret crash: got \(String(describing: combining))")
+
+    // 7. {cursor} clamping when cursorBack reaches or exceeds expandedText.count.
+    let clampEdit = TextEdit(prefixEmptyChar: false, backspaces: 0, text: Array("{cursor}ab".utf16), resend: nil)
+    let clamped = AXTextEdit.compute(
+        currentText: "x",
+        selectedRange: CFRange(location: 1, length: 0),
+        edit: clampEdit
+    )
+    check(clamped == AXTextEdit(text: "xab", caretUTF16: 1, trailingVK: nil),
+          "{cursor} clamps cleanly at start of expandedText: got \(String(describing: clamped))")
 }

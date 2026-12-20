@@ -48,21 +48,21 @@ struct AXTextEdit: Equatable {
         let suffix = currentText[selectionEnd...]
         let newText = String(prefix) + inserted + String(suffix)
 
-        var caretIndex: String.Index
+        let caretUTF16: Int
         if let back = cursorBack {
-            caretIndex = newText.index(newText.startIndex, offsetBy: prefix.count + expandedText.count)
+            var idx = expandedText.endIndex
             for _ in 0..<back {
-                if caretIndex > newText.startIndex {
-                    caretIndex = newText.index(before: caretIndex)
-                }
+                guard idx > expandedText.startIndex else { break }
+                idx = expandedText.index(before: idx)
             }
+            caretUTF16 = prefix.utf16.count + idx.utf16Offset(in: expandedText)
         } else {
-            caretIndex = newText.index(newText.startIndex, offsetBy: prefix.count + inserted.count)
+            caretUTF16 = prefix.utf16.count + inserted.utf16.count
         }
 
         return AXTextEdit(
             text: newText,
-            caretUTF16: caretIndex.utf16Offset(in: newText),
+            caretUTF16: caretUTF16,
             trailingVK: trailingVK
         )
     }
@@ -107,9 +107,8 @@ enum AXTextInjector {
         }
 
         var nextRange = CFRange(location: next.caretUTF16, length: 0)
-        guard let nextAXRange = AXValueCreate(.cfRange, &nextRange),
-              AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, nextAXRange) == .success else {
-            return false
+        if let nextAXRange = AXValueCreate(.cfRange, &nextRange) {
+            _ = AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, nextAXRange)
         }
 
         if let vk = next.trailingVK, let code = KeyMap.keycode(forVK: vk) {

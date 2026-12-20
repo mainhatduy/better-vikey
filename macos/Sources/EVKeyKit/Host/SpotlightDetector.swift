@@ -80,7 +80,7 @@ final class SpotlightDetector {
             return readFocusedSpotlightElement()
         }
 
-        // target <= 0: refresh Spotlight PIDs if empty on a throttled interval, then verify a visible window.
+        // target <= 0: refresh Spotlight PIDs if any tracked PID died or if empty on a throttled interval.
         let now = DispatchTime.now().uptimeNanoseconds
         var pids = state.withLock { s -> Set<pid_t> in
             if s.spotlightPIDs.isEmpty && now &- s.lastRefreshUptime >= Self.emptyRefreshIntervalNs {
@@ -89,11 +89,9 @@ final class SpotlightDetector {
             }
             return s.spotlightPIDs
         }
-        if pids.isEmpty {
-            let shouldReload = state.withLock { $0.spotlightPIDs.isEmpty && $0.lastRefreshUptime == now }
-            if shouldReload {
-                reloadRunningPIDs()
-            }
+        let hasDeadPID = pids.contains { kill($0, 0) == -1 && errno == ESRCH }
+        if hasDeadPID || (pids.isEmpty && state.withLock { $0.spotlightPIDs.isEmpty && $0.lastRefreshUptime == now }) {
+            reloadRunningPIDs()
             pids = state.withLock { $0.spotlightPIDs }
         }
         guard !pids.isEmpty, hasVisibleSpotlightWindow(pids: pids) else { return nil }
