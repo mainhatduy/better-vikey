@@ -54,16 +54,22 @@ public extension AppState {
         Accessibility.openSettings()
     }
 
-    /// Regular (Dock) apps for the excluded-app picker, sorted by name. EVKey is left out.
+    /// Regular (Dock) apps plus Spotlight for the excluded-app picker, sorted by name. EVKey is left out.
     func runningApps() -> [RunningAppInfo] {
         var seen = Set<String>()
-        return NSWorkspace.shared.runningApplications
+        var apps = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
             .compactMap { app -> RunningAppInfo? in
                 guard let id = app.bundleIdentifier, id != ForegroundWatcher.ownBundleID,
                       seen.insert(id).inserted else { return nil }
                 return RunningAppInfo(bundleID: id, name: app.localizedName ?? id)
             }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        if seen.insert(SpotlightDetector.canonicalBundleID).inserted {
+            apps.append(RunningAppInfo(
+                bundleID: SpotlightDetector.canonicalBundleID,
+                name: SpotlightDetector.canonicalAppName
+            ))
+        }
+        return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 }

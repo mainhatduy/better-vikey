@@ -7,8 +7,8 @@ final class ForegroundWatcher {
     private var observer: NSObjectProtocol?
     private var deactivation: NSObjectProtocol?
 
-    /// `onChange` receives each frontmost app that is not EVKey. Call on the main thread.
-    func start(core: CoreSession, omnibox: ChromeOmniboxDetector, onChange: @escaping (RunningAppInfo) -> Void) {
+    /// Routes each non-EVKey, non-Spotlight workspace app activation through `SpotlightDetector` under `transitionLock`.
+    func start(omnibox: ChromeOmniboxDetector, spotlight: SpotlightDetector) {
         deactivation = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main
         ) { _ in omnibox.activate(nil) }
@@ -17,16 +17,17 @@ final class ForegroundWatcher {
         ) { note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             omnibox.activate(app)
-            Self.handle(app, core: core, onChange: onChange)
+            Self.handle(app, spotlight: spotlight)
         }
         let app = NSWorkspace.shared.frontmostApplication
         omnibox.activate(app)
-        Self.handle(app, core: core, onChange: onChange)
+        Self.handle(app, spotlight: spotlight)
     }
 
-    private static func handle(_ app: NSRunningApplication?, core: CoreSession, onChange: (RunningAppInfo) -> Void) {
-        guard let app, let id = app.bundleIdentifier, id != ownBundleID else { return }
-        core.setForeground(id)
-        onChange(RunningAppInfo(bundleID: id, name: app.localizedName ?? id))
+    private static func handle(_ app: NSRunningApplication?, spotlight: SpotlightDetector) {
+        guard let app, let id = app.bundleIdentifier, id != ownBundleID,
+              !SpotlightDetector.isSpotlightBundleID(id) else { return }
+        let info = RunningAppInfo(bundleID: id, name: app.localizedName ?? id)
+        spotlight.activateWorkspaceApp(info)
     }
 }

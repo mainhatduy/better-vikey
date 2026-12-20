@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.0.3
+
+### Tiếng Việt
+
+- Phân loại macOS Spotlight thành một ứng dụng riêng với mã chuẩn `com.apple.Spotlight` (gộp chung `com.apple.Spotlight`, `com.apple.campo` và `com.apple.CampoRemoteService`).
+- Hỗ trợ tự nhớ chế độ gõ Việt/Anh riêng cho Spotlight khi bật *Nhớ chế độ Việt/Anh theo ứng dụng* (`app_modes.toml`), tự chuyển khi mở và trả về chế độ ứng dụng nền khi đóng Spotlight.
+- Thêm mục chọn **Spotlight** trong danh sách ứng dụng loại trừ (*Cài đặt → Ứng dụng*) và hiển thị đúng tên **Spotlight** trên banner popup menu bar.
+
+### English
+
+- Classify macOS Spotlight as a separate app with canonical bundle ID `com.apple.Spotlight` (unifying `com.apple.Spotlight`, `com.apple.campo`, and `com.apple.CampoRemoteService`).
+- Support dedicated per-app Vietnamese/English mode memory for Spotlight via `remember_app_mode` (`app_modes.toml`), switching automatically on Spotlight open and restoring the underlying app on close.
+- Add a selectable **Spotlight** entry in Settings → Apps (*Add from running apps*) and show **Spotlight** in the excluded-app menu bar popup banner.
+
 ## v0.0.2
 
 ### Tiếng Việt

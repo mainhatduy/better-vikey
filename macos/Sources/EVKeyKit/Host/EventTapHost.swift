@@ -106,6 +106,7 @@ final class EventTapHost {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             // A click can move the caret, so the word being typed is forgotten.
             core.mouseClick()
+            spotlight.handleMouseClick()
             return Unmanaged.passUnretained(event)
         case .keyDown, .keyUp, .flagsChanged:
             if event.getIntegerValueField(.eventSourceUserData) == KeyInjector.marker || HotkeyRecording.isActive {
@@ -122,16 +123,32 @@ final class EventTapHost {
         let flags = event.flags
         let mods = KeyMap.modBits(flags)
         let capsLock = flags.contains(.maskAlphaShift)
+        let target = event.getIntegerValueField(.eventTargetUnixProcessID)
         let vk: UInt16
         let down: Bool
         if type == .flagsChanged {
             guard let modifier = KeyMap.modifier(forKeycode: keycode) else {
+                if keycode == 63 && flags.contains(.maskSecondaryFn) {
+                    spotlight.syncFocusIfNeeded(target: target, isShortcut: true)
+                }
                 return Unmanaged.passUnretained(event)
             }
             vk = modifier.vk
             down = flags.rawValue & modifier.deviceMask != 0
+            if down {
+                spotlight.syncFocusIfNeeded(
+                    target: target,
+                    isShortcut: SpotlightDetector.isShortcutModifier(vk: vk, flags: flags)
+                )
+            }
         } else {
             down = type == .keyDown
+            if down {
+                spotlight.syncFocusIfNeeded(
+                    target: target,
+                    isShortcut: SpotlightDetector.isShortcutKey(keycode: keycode, flags: flags)
+                )
+            }
             guard let mapped = KeyMap.vk(forKeycode: keycode) else {
                 // Unmodeled keys end the word, as in the reference hook: vk 0 is a word break for the engine.
                 if down { _ = core.onKey(vk: 0, down: true, mods: mods, capsLock: capsLock) }
@@ -148,7 +165,6 @@ final class EventTapHost {
                 core.mouseClick()
                 return Unmanaged.passUnretained(event)
             }
-            let target = event.getIntegerValueField(.eventTargetUnixProcessID)
             if type == .keyDown, let spotlightElement = spotlight.focusedTextElement(target: target) {
                 if !AXTextInjector.apply(edit, to: spotlightElement, postTap: { $0.tapPostEvent(proxy) }) {
                     // Fall back to standard U+202F + backspaces at this tap; AppKit's forward-selected
