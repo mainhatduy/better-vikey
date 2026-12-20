@@ -1,8 +1,8 @@
 import Foundation
 
 public extension AppState {
-    /// `EVKey/<version>`, sent to Google as the User-Agent.
-    var userAgent: String { "EVKey/\(version)" }
+    /// `Better-ViKey/<version>`, sent to Google as the User-Agent.
+    var userAgent: String { "Better-ViKey/\(version)" }
 
     /// Tests `key` with Gemini, then saves it to the Keychain. Throws a message that is ready to show.
     func saveGeminiKey(_ key: String) async throws {

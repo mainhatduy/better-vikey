@@ -1,30 +1,21 @@
 import EVKeyKit
 import SwiftUI
 
-/// Sidebar chữ thuần của Bảng điều khiển: logo, 6 mục (pill gradient trượt giữa các mục), chân trang gồm phiên bản, kiểm tra cập nhật và GitHub.
+/// Sidebar chữ thuần của Bảng điều khiển: logo, 6 mục (pill gradient trượt giữa các mục), chân trang gồm phiên bản và GitHub.
 struct SettingsSidebar: View {
     @ObservedObject var navigation: SettingsNavigation
     let onSelect: (SettingsTab) -> Void
     @ObservedObject private var state = AppState.shared
-    @ObservedObject private var updater = AppUpdater.shared
     @Environment(\.colorScheme) private var scheme
     @Namespace private var pill
-
-    /// Kết quả lần kiểm tra gần nhất; nil khi đang rảnh hoặc đang kiểm tra.
-    private var updateStatus: String? {
-        switch updater.status {
-        case .idle, .checking: return nil
-        case .latest: return UIStrings.tr("update.latest")
-        case .failed(let message): return UIStrings.tr("update.error", message)
-        }
-    }
 
     var body: some View {
         let tokens = Tokens(scheme)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 LogoMark(letter: state.isEnglish ? "E" : "V", size: 34)
-                Text("EVKey")
+                Text("Better-ViKey")
+                    .lineLimit(1).minimumScaleFactor(0.8)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(tokens.fg)
             }
@@ -71,21 +62,10 @@ struct SettingsSidebar: View {
         .buttonStyle(PressButtonStyle(chrome: false))
     }
 
-    /// Chân sidebar: một cột chữ thẳng mép với chữ của các mục (lề 12), cùng cỡ chữ; phiên bản và trạng thái là chữ phụ,
-    /// hai liên kết sáng lên khi rê chuột.
     private func footer(tokens: Tokens) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(UIStrings.tr("sidebar.version", state.version))
                 .foregroundStyle(tokens.fgMuted)
-            if let updateStatus {
-                Text(updateStatus)
-                    .foregroundStyle(tokens.fgMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            footerLink(updater.status == .checking ? UIStrings.tr("update.checking") : UIStrings.tr("update.checkNow"), tokens: tokens) {
-                Task { await updater.check(manual: true) }
-            }
-            .disabled(updater.status == .checking)
             footerLink(UIStrings.tr("info.openGitHub"), tokens: tokens, action: state.openGitHub)
         }
         .font(.system(size: 12))

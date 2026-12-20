@@ -5,22 +5,22 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.chrisnguyen.evkey</string>
+	<string>com.mainhatduy.bettervikey</string>
 	<key>CFBundleName</key>
-	<string>EVKey</string>
+	<string>Better-ViKey</string>
 	<key>CFBundleDisplayName</key>
-	<string>EVKey</string>
+	<string>Better-ViKey</string>
 	<key>CFBundleExecutable</key>
-	<string>EVKey</string>
+	<string>Better-ViKey</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
-	<!-- Replaced at build time by scripts/build-macos.sh with the workspace version from Cargo.toml. -->
+	<!-- macOS fork version, independent of the upstream Rust crates. -->
 	<key>CFBundleShortVersionString</key>
-	<string>__VERSION__</string>
+	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>__VERSION__</string>
+	<string>0.1.0</string>
 	<key>CFBundleIconFile</key>
 	<string>icon</string>
 	<key>LSMinimumSystemVersion</key>

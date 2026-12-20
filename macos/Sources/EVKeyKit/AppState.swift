@@ -1,5 +1,4 @@
 import AppKit
-import CEVKeyCore
 import Foundation
 
 /// A running app: its bundle ID and display name.
@@ -35,8 +34,8 @@ public final class AppState: ObservableObject {
     /// A Gemini API key is saved in the Keychain (see `AppState+Gemini.swift`).
     @Published public var geminiKeySaved = GeminiKeychain.exists()
 
-    public var configDir: String { SettingsStore.defaultDirectory ?? "" }
-    public var version: String { String(cString: evkey_version()) }
+    public var configDir: String { SettingsStore.defaultDirectory }
+    public var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
     /// Set by the app target; runs the translate flow when the translate hotkey is pressed (on the main actor).
     public var onTranslateHotkey: (() -> Void)?
     /// Set by the app target; opens the action panel when the action hotkey is pressed (on the main actor).
@@ -47,12 +46,13 @@ public final class AppState: ObservableObject {
     private var secure: SecureInputMonitor?
     private var secureTimer: Timer?
     private let foreground = ForegroundWatcher()
+    private let omnibox = ChromeOmniboxDetector()
 
     private init() {}
 
     /// Starts the tap, the watchers and polling. Idempotent.
     public func start() {
-        guard core == nil, let session = CoreSession(directory: nil) else { return }
+        guard core == nil, let session = CoreSession(directory: configDir) else { return }
         core = session
         reload()
         isEnglish = session.isEnglish
@@ -68,6 +68,7 @@ public final class AppState: ObservableObject {
         let host = EventTapHost(
             core: session,
             secure: monitor,
+            omnibox: omnibox,
             onHotkeyToggle: { Task { @MainActor in AppState.shared.syncMode(); AppState.shared.playToggleSound() } },
             onTranslate: { Task { @MainActor in AppState.shared.onTranslateHotkey?() } },
             onActions: { Task { @MainActor in AppState.shared.onActionsHotkey?() } },
@@ -76,7 +77,7 @@ public final class AppState: ObservableObject {
         tapHost = host
         host.start()
 
-        foreground.start(core: session) { app in
+        foreground.start(core: session, omnibox: omnibox) { app in
             Task { @MainActor in
                 AppState.shared.lastApp = app
                 // set_foreground may have restored this app's remembered Mode (remember_app_mode).
@@ -121,6 +122,8 @@ public final class AppState: ObservableObject {
     }
 
     func setTrusted(_ trusted: Bool) {
-        if accessibilityTrusted != trusted { accessibilityTrusted = trusted }
+        guard accessibilityTrusted != trusted else { return }
+        accessibilityTrusted = trusted
+        omnibox.activate(trusted ? NSWorkspace.shared.frontmostApplication : nil)
     }
 }

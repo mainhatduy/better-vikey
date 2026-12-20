@@ -172,6 +172,7 @@ do {
 try? FileManager.default.removeItem(atPath: actionDir)
 
 runMiscChecks()
+runOmniboxChecks()
 
 if failures > 0 {
     print("\(failures) check(s) failed")

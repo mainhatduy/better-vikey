@@ -20,9 +20,9 @@ public struct LoadedSettings: Equatable {
 
 /// JSON bridge to the core's settings files. The core parses, validates and writes; Swift only moves JSON.
 enum SettingsStore {
-    /// Default settings directory (`~/Library/Application Support/EVKey`).
-    static var defaultDirectory: String? {
-        takeString(evkey_default_dir())
+    static var defaultDirectory: String {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Better-ViKey", isDirectory: true).path
     }
 
     /// A malformed file throws, so callers keep their previous settings.

@@ -2,7 +2,7 @@ import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// "Giao diện & Hệ thống": chủ đề, chất liệu, màu nhấn; ngôn ngữ, khởi động cùng máy, âm thanh, cập nhật; nâng cao là dữ liệu.
+/// "Giao diện & Hệ thống": chủ đề, chất liệu, màu nhấn; ngôn ngữ, khởi động cùng máy, âm thanh; nâng cao là dữ liệu.
 struct SettingsSystemTab: View {
     @ObservedObject private var state = AppState.shared
 
@@ -35,10 +35,6 @@ struct SettingsSystemTab: View {
                     title: UIStrings.tr("system.speakOnSwitch"),
                     subtitle: UIStrings.tr("system.speakOnSwitch.detail"),
                     isOn: state.binding(\.toggleSound))
-                SettingsToggleRow(
-                    title: UIStrings.tr("update.autoTitle"),
-                    subtitle: UIStrings.tr("update.autoDesc"),
-                    isOn: state.binding(\.autoCheckUpdates))
             }
 
             SettingsAdvanced(pane: "system") {

@@ -4,7 +4,7 @@ import Security
 /// The user's Gemini API key, kept as a generic password in the login Keychain (the Windows build uses Credential Manager).
 /// The key is never written to config files or logs.
 public enum GeminiKeychain {
-    static let service = "EVKey/gemini"
+    static let service = ForegroundWatcher.ownBundleID + "/gemini"
     static let account = "gemini"
 
     private static var query: [String: Any] {

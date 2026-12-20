@@ -2,7 +2,7 @@ import Foundation
 
 /// Autostart as a LaunchAgent plist in `~/Library/LaunchAgents`, launched with `--hidden` (no settings window).
 enum LaunchAgent {
-    static let label = "com.chrisnguyen.evkey"
+    static let label = ForegroundWatcher.ownBundleID
 
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser

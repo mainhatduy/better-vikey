@@ -9,3 +9,6 @@
 /macos/.build
 /MACOS_TODO.md
 /design-system
+
+/references/
+.DS_Store

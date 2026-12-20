@@ -24,7 +24,7 @@ public enum UIStrings {
         "common.openSettings": ("Mở cài đặt", "Open settings"),
 
         // Window and tabs
-        "window.title": ("EVKey - Cài đặt", "EVKey - Settings"),
+        "window.title": ("Better-ViKey - Cài đặt", "Better-ViKey - Settings"),
         "tab.typing": ("Gõ tiếng Việt", "Vietnamese typing"),
         "tab.macro": ("Gõ tắt", "Macros"),
         "tab.keys": ("Phím tắt", "Hotkeys"),
@@ -39,14 +39,14 @@ public enum UIStrings {
         "popup.excluded": ("Đang tắt trong %@ (ứng dụng loại trừ)", "Off in %@ (excluded app)"),
         "popup.macros": ("Quản lý gõ tắt…", "Manage macros…"),
         "popup.controlPanel": ("Mở cài đặt…", "Open settings…"),
-        "popup.quit": ("Thoát EVKey", "Quit EVKey"),
+        "popup.quit": ("Thoát Better-ViKey", "Quit Better-ViKey"),
         "codeTable.unicodeCompound": ("Unicode tổ hợp", "Unicode compound"),
 
         // Typing tab
         "typing.access.granted": ("Đã cấp quyền Trợ năng", "Accessibility access granted"),
         "typing.access.missing": ("Chưa cấp quyền Trợ năng", "Accessibility access not granted"),
-        "typing.access.grantedDetail": ("EVKey đang xử lý phím gõ.", "EVKey is handling your keystrokes."),
-        "typing.access.missingDetail": ("EVKey cần quyền này để gõ tiếng Việt.", "EVKey needs this permission to type Vietnamese."),
+        "typing.access.grantedDetail": ("Better-ViKey đang xử lý phím gõ.", "Better-ViKey is handling your keystrokes."),
+        "typing.access.missingDetail": ("Better-ViKey cần quyền này để gõ tiếng Việt.", "Better-ViKey needs this permission to type Vietnamese."),
         "typing.inputMethod": ("Kiểu gõ", "Input method"),
         "typing.inputMethod.detail": ("Chọn cách gõ dấu. Telex: as → á. VNI: a1 → á.", "How you type tone marks. Telex: as → á. VNI: a1 → á."),
         "typing.tonePlacement": ("Vị trí đặt dấu", "Tone mark position"),
@@ -86,7 +86,7 @@ public enum UIStrings {
         "smart.quickEnd": ("Phụ âm cuối nhanh", "Quick final consonants"),
         "smart.customConsonants": ("Phụ âm thêm (mặc định Z, F, W, J)", "Extra consonants (default Z, F, W, J)"),
         "smart.perApp": ("Nhớ Việt/Anh theo ứng dụng", "Remember Vietnamese/English per app"),
-        "smart.perApp.detail": ("Mỗi ứng dụng nhớ riêng bạn đang gõ tiếng Việt hay tiếng Anh. Khi quay lại ứng dụng đó, EVKey tự chuyển về đúng chế độ.", "Each app remembers whether you were typing Vietnamese or English. When you come back to it, EVKey switches to that mode again."),
+        "smart.perApp.detail": ("Mỗi ứng dụng nhớ riêng bạn đang gõ tiếng Việt hay tiếng Anh. Khi quay lại ứng dụng đó, Better-ViKey tự chuyển về đúng chế độ.", "Each app remembers whether you were typing Vietnamese or English. When you come back to it, Better-ViKey switches to that mode again."),
         "smart.escUndo": ("Hoàn tác bằng Esc", "Undo with Esc"),
         "smart.escUndo.detail": ("Đang gõ dở một từ, bấm Esc để trả từ đó về đúng các phím bạn đã bấm (vieejt thay vì việt).", "While typing a word, press Esc to get back the exact keys you pressed (vieejt instead of việt)."),
         "smart.capitalize": ("Viết hoa", "Capitalization"),
@@ -102,7 +102,7 @@ public enum UIStrings {
         "smart.macroCase.detail": ("Nội dung thay thế viết hoa theo từ viết tắt: gõ Btw ra By the way, gõ BTW ra BY THE WAY.", "The replacement follows how you capitalize the abbreviation: Btw gives By the way, BTW gives BY THE WAY."),
 
         // Macros tab
-        "macro.note": ("Gõ từ viết tắt rồi bấm Space, EVKey sẽ thay bằng nội dung bên phải. Mỗi từ viết tắt chỉ dùng được một lần. Nội dung có thể chứa {date}, {time}, {clipboard}, và {cursor} để đặt con trỏ tại đó.", "Type an abbreviation and press Space, and EVKey replaces it with the text on the right. Each abbreviation can be used only once. The text can contain {date}, {time}, {clipboard}, and {cursor} to put the caret there."),
+        "macro.note": ("Gõ từ viết tắt rồi bấm Space, Better-ViKey sẽ thay bằng nội dung bên phải. Mỗi từ viết tắt chỉ dùng được một lần. Nội dung có thể chứa {date}, {time}, {clipboard}, và {cursor} để đặt con trỏ tại đó.", "Type an abbreviation and press Space, and Better-ViKey replaces it with the text on the right. Each abbreviation can be used only once. The text can contain {date}, {time}, {clipboard}, and {cursor} to put the caret there."),
         "macro.key": ("Từ viết tắt", "Abbreviation"),
         "macro.value": ("Nội dung thay thế", "Replacement text"),
         "macro.delete": ("Xóa", "Delete"),
@@ -111,7 +111,7 @@ public enum UIStrings {
         "macro.add": ("+ Thêm gõ tắt", "+ Add macro"),
 
         // Excluded apps tab
-        "apps.note": ("EVKey sẽ không gõ tiếng Việt trong các ứng dụng này, ví dụ game. Mỗi dòng một bundle ID, như com.apple.Safari.", "EVKey will not type Vietnamese in these apps, for example games. Put one bundle ID per line, like com.apple.Safari."),
+        "apps.note": ("Better-ViKey sẽ không gõ tiếng Việt trong các ứng dụng này, ví dụ game. Mỗi dòng một bundle ID, như com.apple.Safari.", "Better-ViKey will not type Vietnamese in these apps, for example games. Put one bundle ID per line, like com.apple.Safari."),
         "apps.addRunning": ("Thêm từ ứng dụng đang chạy", "Add from running apps"),
         "apps.addRecent": ("Thêm ứng dụng vừa dùng", "Add the app I used last"),
         "apps.empty": ("Chưa ghi nhận ứng dụng nào. Hãy chuyển sang ứng dụng muốn loại trừ rồi thử lại.", "No app recorded yet. Switch to the app you want to exclude, then try again."),
@@ -119,13 +119,13 @@ public enum UIStrings {
         // Consonant chips
         "consonant.placeholder": ("Phụ âm", "Consonant"),
         "consonant.note": ("Các phụ âm này được phép dùng khi gõ tiếng Việt.", "These consonants are allowed when typing Vietnamese."),
-        "consonant.error.invalid": ("Chỉ nhập một chữ cái a–z, không dấu. Nếu chữ bị đổi thành có dấu, hãy chuyển EVKey sang gõ tiếng Anh rồi thử lại.", "Enter a single letter a–z with no accent. If the letter turns into an accented one, switch EVKey to English and try again."),
+        "consonant.error.invalid": ("Chỉ nhập một chữ cái a–z, không dấu. Nếu chữ bị đổi thành có dấu, hãy chuyển Better-ViKey sang gõ tiếng Anh rồi thử lại.", "Enter a single letter a–z with no accent. If the letter turns into an accented one, switch Better-ViKey to English and try again."),
         "consonant.error.duplicate": ("Phụ âm \"%@\" đã có.", "The consonant \"%@\" is already in the list."),
 
         // System tab
         "system.uiLanguage": ("Ngôn ngữ", "Language"),
         "system.launchAtLogin": ("Tự chạy khi đăng nhập", "Start at login"),
-        "system.launchAtLogin.detail": ("EVKey tự mở và nằm trên thanh menu khi bạn đăng nhập.", "EVKey starts in the menu bar when you sign in."),
+        "system.launchAtLogin.detail": ("Better-ViKey tự mở và nằm trên thanh menu khi bạn đăng nhập.", "Better-ViKey starts in the menu bar when you sign in."),
         "system.speakOnSwitch": ("Phát âm thanh khi chuyển chế độ", "Play a sound when switching mode"),
         "system.speakOnSwitch.detail": ("Phát âm thanh khác nhau cho tiếng Việt và tiếng Anh, chỉ khi bạn tự chuyển.", "Plays a different sound for Vietnamese and English, only when you switch yourself."),
         "system.lookHeading": ("Giao diện", "Appearance"),
@@ -151,8 +151,8 @@ public enum UIStrings {
         "banner.border": ("Màu viền", "Border color"),
         "banner.text": ("Màu chữ", "Text color"),
         "banner.preview": ("Xem trước", "Preview"),
-        "banner.title": ("EVKey tạm tắt trong ô mật khẩu", "EVKey is paused in a password field"),
-        "banner.message": ("%@ đang chặn EVKey gõ tiếng Việt", "%@ is blocking EVKey from typing Vietnamese"),
+        "banner.title": ("Better-ViKey tạm tắt trong ô mật khẩu", "Better-ViKey is paused in a password field"),
+        "banner.message": ("%@ đang chặn Better-ViKey gõ tiếng Việt", "%@ is blocking Better-ViKey from typing Vietnamese"),
         "banner.anApp": ("Một ứng dụng", "An app"),
         "glass.theme": ("Chủ đề", "Theme"),
         "glass.style": ("Kiểu kính", "Glass style"),
@@ -179,11 +179,11 @@ public enum UIStrings {
 
         // About tab
         "info.header": ("Thông tin", "About"),
-        "info.openGitHub": ("Mở trang GitHub", "Open GitHub page"),
+        "info.openGitHub": ("Mã nguồn gốc EVKey", "Upstream EVKey"),
         "info.developedBy": ("Phát triển bởi ChrisNguyen", "Developed by ChrisNguyen"),
 
         // Settings window notices
-        "settings.accessNotice": ("EVKey cần quyền Trợ năng để gõ tiếng Việt. Bật EVKey trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Trợ năng.", "EVKey needs Accessibility access to type Vietnamese. Turn on EVKey in System Settings > Privacy & Security > Accessibility."),
+        "settings.accessNotice": ("Better-ViKey cần quyền Trợ năng để gõ tiếng Việt. Bật Better-ViKey trong Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Trợ năng.", "Better-ViKey needs Accessibility access to type Vietnamese. Turn on Better-ViKey in System Settings > Privacy & Security > Accessibility."),
         "settings.openAccessibility": ("Mở cài đặt Trợ năng", "Open Accessibility settings"),
         "settings.reset": ("Đặt lại về mặc định", "Reset to defaults"),
 
@@ -193,25 +193,7 @@ public enum UIStrings {
         "error.macroEmpty": ("Từ viết tắt không được để trống.", "An abbreviation cannot be empty."),
         "error.macroDuplicate": ("Từ viết tắt bị trùng: %@", "Duplicate abbreviation: %@"),
 
-        // Updates
-        "update.title": ("Đã có bản EVKey mới", "A new version of EVKey is available"),
-        "update.version": ("Phiên bản %@", "Version %@"),
-        "update.current": ("bạn đang dùng %@", "you have %@"),
-        "update.notes": ("Có gì mới", "What's new"),
-        "update.noNotes": ("Bản này chưa có ghi chú phát hành.", "This release has no notes."),
-        "update.install": ("Cài đặt và mở lại", "Install and relaunch"),
-        "update.downloading": ("Đang tải…", "Downloading…"),
-        "update.skip": ("Bỏ qua bản này", "Skip this version"),
-        "update.later": ("Để sau", "Later"),
-        "update.checkNow": ("Kiểm tra cập nhật", "Check for updates"),
-        "update.checking": ("Đang kiểm tra…", "Checking…"),
-        "update.latest": ("Bạn đang dùng bản mới nhất", "You are on the latest version"),
-        "update.error": ("Không kiểm tra được: %@", "Could not check: %@"),
-        "update.autoTitle": ("Tự động kiểm tra cập nhật", "Check for updates automatically"),
-        "update.autoDesc": ("Kiểm tra khi mở EVKey và mỗi 24 giờ.", "Checks when EVKey starts and every 24 hours."),
-        "update.failed": ("Không cài đặt được: %@", "Could not install: %@"),
-        "update.signature": ("Ứng dụng tải về không qua được kiểm tra chữ ký.", "The downloaded app failed its signature check."),
-        "update.notWritable": ("Không có quyền ghi vào %@", "No permission to write to %@"),
+        // Translation
         "translate.hotkey": ("Phím tắt dịch", "Translate hotkey"),
         "translate.hotkey.detail": ("Bôi đen văn bản ở bất kỳ ứng dụng nào rồi bấm phím này. Tiếng Việt được dịch sang tiếng Anh, ngôn ngữ khác được dịch sang tiếng Việt.", "Select text in any app, then press this key. Vietnamese is translated to English; any other language is translated to Vietnamese."),
         "translate.hotkey.recording": ("Bấm phím tắt mới… (Esc: hủy)", "Press the new hotkey… (Esc to cancel)"),
@@ -220,7 +202,7 @@ public enum UIStrings {
         "translate.hotkey.badKey": ("Chỉ nhận chữ cái, chữ số, Space và F1–F12.", "Only letters, digits, Space and F1–F12 can be used."),
         "hotkey.taken": ("Phím này đã dùng cho phím tắt khác", "This key is already used by another hotkey"),
         "translate.action": ("Sau khi dịch", "After translating"),
-        "translate.action.detail": ("Bản dịch luôn hiện trong một cửa sổ nhỏ. EVKey có thể tự sao chép nó, hoặc dán đè lên đoạn văn bản bạn đã bôi đen.", "The translation always shows in a small popup. EVKey can also copy it, or paste it over the text you selected."),
+        "translate.action.detail": ("Bản dịch luôn hiện trong một cửa sổ nhỏ. Better-ViKey có thể tự sao chép nó, hoặc dán đè lên đoạn văn bản bạn đã bôi đen.", "The translation always shows in a small popup. Better-ViKey can also copy it, or paste it over the text you selected."),
         "translate.action.show": ("Chỉ hiện", "Show only"),
         "translate.action.copy": ("Sao chép", "Copy"),
         "translate.action.replace": ("Dán đè lên văn bản", "Paste over selection"),
@@ -316,8 +298,8 @@ public enum UIStrings {
         "glass.style.detail": ("Thường: làm mờ nền phía sau. Trong suốt: nhìn xuyên qua rõ hơn.", "Regular blurs what is behind the window. Clear lets you see it more sharply."),
         "glass.tintStrength.detail": ("Độ đậm của lớp màu phủ lên nền cửa sổ. Đặt 0 để bỏ.", "How strong the color layer over the window is. Set 0 to remove it."),
         "banner.blur.detail": ("Đặt 0 để tắt hiệu ứng kính.", "Set 0 to turn off the glass effect."),
-        "banner.hint": ("Hiện ở cạnh dưới màn hình khi EVKey tạm tắt vì bạn đang nhập vào ô mật khẩu.", "Appears at the bottom of the screen when EVKey pauses because you are typing in a password field."),
-        "system.uiLanguage.detail": ("Ngôn ngữ hiển thị của các cửa sổ và thông báo EVKey. Không ảnh hưởng đến việc gõ tiếng Việt.", "The language EVKey's windows and messages are shown in. It does not affect Vietnamese typing."),
+        "banner.hint": ("Hiện ở cạnh dưới màn hình khi Better-ViKey tạm tắt vì bạn đang nhập vào ô mật khẩu.", "Appears at the bottom of the screen when Better-ViKey pauses because you are typing in a password field."),
+        "system.uiLanguage.detail": ("Ngôn ngữ hiển thị của các cửa sổ và thông báo Better-ViKey. Không ảnh hưởng đến việc gõ tiếng Việt.", "The language Better-ViKey's windows and messages are shown in. It does not affect Vietnamese typing."),
         "hotkey.recording": ("Nhấn tổ hợp phím mới… (Esc: hủy)", "Press the new hotkey… (Esc to cancel)"),
         "hotkey.unset": ("Chưa đặt", "Not set"),
         "hotkey.clear": ("Xoá phím tắt", "Clear hotkey"),

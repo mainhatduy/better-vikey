@@ -1,5 +1,19 @@
 import CoreGraphics
 
+extension TextEdit {
+    // Macro and restore edits have their own trigger handling. Only replace composed text.
+    func canSelect(vk: UInt16, flags: CGEventFlags) -> Bool {
+        // Telex letters and VNI digits only. Keep Esc, Backspace and shortcuts on the original path.
+        ((0x41...0x5A).contains(vk) || (0x30...0x39).contains(vk))
+            && flags.intersection([.maskControl, .maskCommand, .maskAlternate]).isEmpty
+            && supportsOmniboxSelection
+    }
+
+    fileprivate var supportsOmniboxSelection: Bool {
+        prefixEmptyChar && backspaces > 0 && !text.isEmpty && resend == nil
+    }
+}
+
 /// Types a `TextEdit` with CGEvents. Every posted event carries `marker`, so the tap ignores it.
 public struct KeyInjector {
     /// "EVKY" in `eventSourceUserData`, marking events EVKey posted.
@@ -11,7 +25,24 @@ public struct KeyInjector {
     private static let emptyChar: UInt16 = 0x202F
     private static let unicodeChunk = 20
 
-    func apply(_ edit: TextEdit) {
+    enum Strategy { case standard, chromeOmnibox }
+
+    private let send: (CGEvent) -> Void
+
+    init(send: @escaping (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }) {
+        self.send = send
+    }
+
+    func apply(_ edit: TextEdit, strategy: Strategy = .standard) {
+        if strategy == .chromeOmnibox && edit.supportsOmniboxSelection {
+            // Chrome anchors inline completion at the far end. Extend it left over the edited
+            // suffix. The core counted one extra deletion for U+202F, which we never insert.
+            for _ in 0..<(edit.backspaces - 1) {
+                tapKey(Self.leftArrow, flags: [.maskShift, .maskNumericPad])
+            }
+            typeUnits(edit.text, flags: [])
+            return
+        }
         if edit.prefixEmptyChar { typeUnits([Self.emptyChar]) }
         for _ in 0..<edit.backspaces { tapKey(Self.backspace) }
         let (units, back) = MacroVars.splitCursor(MacroVars.expand(edit.text))
@@ -31,13 +62,14 @@ public struct KeyInjector {
         }
     }
 
-    private func typeUnits(_ units: [UInt16]) {
+    private func typeUnits(_ units: [UInt16], flags: CGEventFlags? = nil) {
         var start = 0
         while start < units.count {
             let chunk = Array(units[start..<min(start + Self.unicodeChunk, units.count)])
             start += chunk.count
             for down in [true, false] {
                 guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
+                if let flags { event.flags = flags }
                 chunk.withUnsafeBufferPointer {
                     event.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
                 }
@@ -63,6 +95,6 @@ public struct KeyInjector {
 
     private func post(_ event: CGEvent) {
         event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
-        event.post(tap: .cgSessionEventTap)
+        send(event)
     }
 }

@@ -34,7 +34,7 @@ struct SettingsBackupSection: View {
 
     private func export() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "EVKey-config.toml"
+        panel.nameFieldStringValue = "Better-ViKey-config.toml"
         panel.allowedContentTypes = Self.tomlTypes
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }

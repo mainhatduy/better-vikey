@@ -103,14 +103,16 @@ jobs:
           rm "$RUNNER_TEMP/evkey.p12"
 
       - name: Build universal dmg
-        run: scripts/build-macos.sh
+        run: |
+          if security find-identity -p codesigning | grep -q "EVKey Local Signing"; then
+            export CODESIGN_IDENTITY="EVKey Local Signing"
+          fi
+          scripts/build-macos.sh --universal
 
       - name: Stage dmg and SHA256
         id: dmg
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          dmg="build/EVKey-${VERSION}-universal.dmg"
+          dmg="build/Better-ViKey-$(plutil -extract CFBundleShortVersionString raw macos/Info.plist)-universal.dmg"
           test -f "$dmg"
           sha="$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
           echo "dmg=$dmg" >> "$GITHUB_OUTPUT"

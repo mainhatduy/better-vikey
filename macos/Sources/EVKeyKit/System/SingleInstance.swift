@@ -2,7 +2,7 @@ import AppKit
 
 /// Keeps one EVKey running. A second launch asks the first copy to open Bảng điều khiển, then quits.
 public enum SingleInstance {
-    static let openSettingsNotification = Notification.Name("com.chrisnguyen.evkey.openSettings")
+    static let openSettingsNotification = Notification.Name(ForegroundWatcher.ownBundleID + ".openSettings")
 
     /// Returns true when another copy is running (it was asked to open its control panel). The caller quits.
     public static func claim() -> Bool {

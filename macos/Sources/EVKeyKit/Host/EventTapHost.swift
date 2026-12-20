@@ -14,7 +14,7 @@ final class EventTapHost {
     private let onTranslate: () -> Void
     private let onActions: () -> Void
     private let onAccessibility: (Bool) -> Void
-    private let injector = KeyInjector()
+    private let omnibox: ChromeOmniboxDetector
     // Written once on the tap thread before the run loop starts; the watchdog captures its own copy.
     private var tapPort: CFMachPort?
     private var watchdog: DispatchSourceTimer?
@@ -22,6 +22,7 @@ final class EventTapHost {
     init(
         core: CoreSession,
         secure: SecureInputMonitor,
+        omnibox: ChromeOmniboxDetector,
         onHotkeyToggle: @escaping () -> Void,
         onTranslate: @escaping () -> Void,
         onActions: @escaping () -> Void,
@@ -29,6 +30,7 @@ final class EventTapHost {
     ) {
         self.core = core
         self.secure = secure
+        self.omnibox = omnibox
         self.onHotkeyToggle = onHotkeyToggle
         self.onTranslate = onTranslate
         self.onActions = onActions
@@ -38,7 +40,7 @@ final class EventTapHost {
     /// Starts the tap thread. It waits, polling, until Accessibility is granted, then installs the tap.
     func start() {
         let thread = Thread { [self] in run() }
-        thread.name = "EVKey.eventtap"
+        thread.name = "Better-ViKey.eventtap"
         thread.start()
     }
 
@@ -48,7 +50,7 @@ final class EventTapHost {
         func report(_ trusted: Bool) {
             if reported != trusted {
                 reported = trusted
-                NSLog("EVKey: Accessibility trusted = \(trusted)")
+                NSLog("Better-ViKey: Accessibility trusted = \(trusted)")
                 onAccessibility(trusted)
             }
         }
@@ -57,7 +59,7 @@ final class EventTapHost {
             Thread.sleep(forTimeInterval: 1)
         }
         report(true)
-        NSLog("EVKey: Accessibility granted, installing the keyboard tap")
+        NSLog("Better-ViKey: Accessibility granted, installing the keyboard tap")
 
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << CGEventMask($1.rawValue)) }
@@ -74,12 +76,12 @@ final class EventTapHost {
                 callback: eventTapCallback,
                 userInfo: refcon)
             if created == nil {
-                NSLog("EVKey: keyboard tap not created yet (Input Monitoring?); retrying")
+                NSLog("Better-ViKey: keyboard tap not created yet (Input Monitoring?); retrying")
                 Thread.sleep(forTimeInterval: 2)
             }
         }
         guard let tap = created else { return }
-        NSLog("EVKey: keyboard tap installed")
+        NSLog("Better-ViKey: keyboard tap installed")
         tapPort = tap
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
@@ -99,7 +101,7 @@ final class EventTapHost {
         watchdog = timer
     }
 
-    fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    fileprivate func handle(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tapPort { CGEvent.tapEnable(tap: tapPort, enable: true) }
@@ -112,13 +114,13 @@ final class EventTapHost {
             if event.getIntegerValueField(.eventSourceUserData) == KeyInjector.marker || HotkeyRecording.isActive {
                 return Unmanaged.passUnretained(event)
             }
-            return keyEvent(type: type, event: event)
+            return keyEvent(proxy: proxy, type: type, event: event)
         default:
             return Unmanaged.passUnretained(event)
         }
     }
 
-    private func keyEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    private func keyEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         let keycode = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
         let mods = KeyMap.modBits(flags)
@@ -153,7 +155,20 @@ final class EventTapHost {
             if IsSecureEventInputEnabled() { return Unmanaged.passUnretained(event) }
             onActions()
         }
-        if let edit = reaction.edit { injector.apply(edit) }
+        if let edit = reaction.edit {
+            guard !IsSecureEventInputEnabled() else {
+                core.mouseClick()
+                return Unmanaged.passUnretained(event)
+            }
+            let target = event.getIntegerValueField(.eventTargetUnixProcessID)
+            if type == .keyDown && omnibox.matches(target: target) && edit.canSelect(vk: vk, flags: flags) {
+                // Post at this tap so the replacement precedes the next queued physical key.
+                let injector = KeyInjector { $0.tapPostEvent(proxy) }
+                injector.apply(edit, strategy: .chromeOmnibox)
+            } else {
+                KeyInjector().apply(edit)
+            }
+        }
         return reaction.swallow || reaction.edit != nil ? nil : Unmanaged.passUnretained(event)
     }
 }
@@ -166,7 +181,7 @@ private func eventTapCallback(
     refcon: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
     guard let refcon else { return Unmanaged.passUnretained(event) }
-    return Unmanaged<EventTapHost>.fromOpaque(refcon).takeUnretainedValue().handle(type: type, event: event)
+    return Unmanaged<EventTapHost>.fromOpaque(refcon).takeUnretainedValue().handle(proxy: proxy, type: type, event: event)
 }
 
 /// Ô ghi phím tắt trong Bảng điều khiển đang ghi: event tap cho mọi phím đi thẳng, để tổ hợp đã gán (ví dụ phím dịch)
