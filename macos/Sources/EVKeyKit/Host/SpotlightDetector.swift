@@ -2,136 +2,180 @@ import AppKit
 import ApplicationServices
 import os
 
-/// Tracks whether macOS Spotlight (`com.apple.Spotlight`) currently owns keyboard focus.
-/// Spotlight is an `LSUIElement` non-activating panel, so `NSWorkspace` activation notifications
-/// and `frontmostApplication` never report it. Only the main run loop manages the observer; the
-/// event tap reads the lock-protected cache and never calls AX.
+/// Tracks macOS Spotlight (`com.apple.Spotlight` and macOS 27 `com.apple.campo`) without
+/// `NSWorkspace` activation notifications, since Spotlight runs as an `LSUIElement` panel.
+/// All mutable PID state is lock-protected so the event tap never races with main-thread updates.
 final class SpotlightDetector {
-    static let spotlightID = "com.apple.Spotlight"
+    static let bundleIDs: Set<String> = ["com.apple.Spotlight", "com.apple.campo"]
+    private static let textRoles: Set<String> = ["AXTextField", "AXSearchField", "AXComboBox", "AXTextArea"]
+    private static let secureSubrole = "AXSecureTextField"
+    private static let emptyRefreshIntervalNs: UInt64 = 2_000_000_000
 
-    struct Cache {
-        private(set) var revision = 0
-        private var spotlightPID: pid_t?
-        private var matched = false
-
-        mutating func setPID(_ pid: pid_t?) {
-            spotlightPID = (pid ?? 0) > 0 ? pid : nil
-            invalidate()
-        }
-
-        mutating func invalidate() {
-            matched = false
-            revision &+= 1
-        }
-
-        mutating func complete(_ request: Int, matched: Bool) {
-            if request == revision { self.matched = matched }
-        }
-
-        func matches(target: Int64) -> Bool {
-            guard let spotlightPID else { return false }
-            if target > 0 { return target == Int64(spotlightPID) }
-            return matched
-        }
+    static func isSpotlightBundleID(_ id: String?) -> Bool {
+        guard let id else { return false }
+        return bundleIDs.contains(id)
     }
 
-    private let cache = OSAllocatedUnfairLock(initialState: Cache())
-    private let queue = DispatchQueue(label: "Better-ViKey.spotlight-focus", qos: .userInitiated)
-    private var observer: AXObserver?
-    private var pid: pid_t = 0
+    struct State {
+        var spotlightPIDs: Set<pid_t> = []
+        var nonSpotlightPIDs: Set<pid_t> = []
+        var lastRefreshUptime: UInt64 = 0
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
     private var launchObserver: NSObjectProtocol?
     private var terminateObserver: NSObjectProtocol?
-    private var activateObserver: NSObjectProtocol?
-
-    func matches(target: Int64) -> Bool {
-        cache.withLock { $0.matches(target: target) }
-    }
 
     func start() {
         let center = NSWorkspace.shared.notificationCenter
         launchObserver = center.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.bundleIdentifier == Self.spotlightID { self?.attach(app) }
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            let pid = app.processIdentifier
+            guard pid > 0 else { return }
+            let isSpotlight = Self.isSpotlightBundleID(app.bundleIdentifier)
+            self?.state.withLock {
+                if isSpotlight {
+                    $0.spotlightPIDs.insert(pid)
+                    $0.nonSpotlightPIDs.remove(pid)
+                } else {
+                    $0.spotlightPIDs.remove(pid)
+                    $0.nonSpotlightPIDs.insert(pid)
+                }
+            }
         }
         terminateObserver = center.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.bundleIdentifier == Self.spotlightID { self?.attach(nil) }
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            let pid = app.processIdentifier
+            guard pid > 0 else { return }
+            self?.state.withLock {
+                $0.spotlightPIDs.remove(pid)
+                $0.nonSpotlightPIDs.remove(pid)
+            }
         }
-        activateObserver = center.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.refresh()
-        }
-        attach(NSRunningApplication.runningApplications(withBundleIdentifier: Self.spotlightID).first)
+        reloadRunningPIDs()
     }
 
     func setTrusted(_ trusted: Bool) {
         if trusted {
-            attach(NSRunningApplication.runningApplications(withBundleIdentifier: Self.spotlightID).first)
+            reloadRunningPIDs()
         } else {
-            attach(nil)
+            state.withLock {
+                $0.spotlightPIDs.removeAll()
+                $0.nonSpotlightPIDs.removeAll()
+            }
         }
     }
 
-    func refresh() {
-        let currentPID = pid
-        guard currentPID > 0, AXIsProcessTrusted() else { return }
-        let request = cache.withLock {
-            $0.invalidate()
-            return $0.revision
+    /// Returns the focused Spotlight text `AXUIElement` only when the current key edit targets Spotlight.
+    /// Steady-state typing in non-Spotlight apps returns `nil` in O(1) without AX or window-list calls.
+    func focusedTextElement(target: Int64) -> AXUIElement? {
+        guard AXIsProcessTrusted() else { return nil }
+        if target > 0 {
+            let pid = pid_t(target)
+            guard isSpotlightPID(pid) else { return nil }
+            return readFocusedSpotlightElement()
         }
-        queue.async { [weak self] in
-            guard let self, self.cache.withLock({ $0.revision }) == request else { return }
-            let match = Self.focusedPID() == currentPID
-            self.cache.withLock { $0.complete(request, matched: match) }
+
+        // target <= 0: refresh Spotlight PIDs if empty on a throttled interval, then verify a visible window.
+        let now = DispatchTime.now().uptimeNanoseconds
+        var pids = state.withLock { s -> Set<pid_t> in
+            if s.spotlightPIDs.isEmpty && now &- s.lastRefreshUptime >= Self.emptyRefreshIntervalNs {
+                s.lastRefreshUptime = now
+                return []
+            }
+            return s.spotlightPIDs
+        }
+        if pids.isEmpty {
+            let shouldReload = state.withLock { $0.spotlightPIDs.isEmpty && $0.lastRefreshUptime == now }
+            if shouldReload {
+                reloadRunningPIDs()
+            }
+            pids = state.withLock { $0.spotlightPIDs }
+        }
+        guard !pids.isEmpty, hasVisibleSpotlightWindow(pids: pids) else { return nil }
+        return readFocusedSpotlightElement()
+    }
+
+    private func isSpotlightPID(_ pid: pid_t) -> Bool {
+        let cached: Bool? = state.withLock {
+            if $0.spotlightPIDs.contains(pid) { return true }
+            if $0.nonSpotlightPIDs.contains(pid) { return false }
+            return nil
+        }
+        if let cached { return cached }
+
+        let matched = Self.isSpotlightBundleID(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
+        state.withLock {
+            if matched {
+                $0.spotlightPIDs.insert(pid)
+            } else {
+                if $0.nonSpotlightPIDs.count > 256 { $0.nonSpotlightPIDs.removeAll() }
+                $0.nonSpotlightPIDs.insert(pid)
+            }
+        }
+        return matched
+    }
+
+    private func reloadRunningPIDs() {
+        let found = Set(Self.bundleIDs.flatMap {
+            NSRunningApplication.runningApplications(withBundleIdentifier: $0)
+                .map(\.processIdentifier)
+                .filter { $0 > 0 }
+        })
+        let now = DispatchTime.now().uptimeNanoseconds
+        state.withLock {
+            $0.spotlightPIDs = found
+            $0.nonSpotlightPIDs.subtract(found)
+            $0.lastRefreshUptime = now
         }
     }
 
-    private func attach(_ app: NSRunningApplication?) {
-        let nextPID = app?.processIdentifier ?? 0
-        pid = nextPID
-        cache.withLock { $0.setPID(nextPID > 0 ? nextPID : nil) }
-        if let observer {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-            self.observer = nil
+    private func hasVisibleSpotlightWindow(pids: Set<pid_t>) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else {
+            return false
         }
-        guard nextPID > 0, AXIsProcessTrusted() else { return }
-        let application = AXUIElementCreateApplication(nextPID)
-        AXUIElementSetMessagingTimeout(application, 0.05)
-        var created: AXObserver?
-        let result = AXObserverCreate(nextPID, { observer, _, _, context in
-            guard let context else { return }
-            let detector = Unmanaged<SpotlightDetector>.fromOpaque(context).takeUnretainedValue()
-            if detector.observer === observer { detector.refresh() }
-        }, &created)
-        guard result == .success, let created else { return }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        let notifications = [
-            kAXFocusedUIElementChangedNotification,
-            kAXFocusedWindowChangedNotification,
-            kAXWindowCreatedNotification,
-            kAXUIElementDestroyedNotification,
-        ]
-        for name in notifications {
-            _ = AXObserverAddNotification(created, application, name as CFString, context)
+        for info in list {
+            guard let owner = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                  pids.contains(owner),
+                  let alpha = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
+                  alpha > 0 else {
+                continue
+            }
+            return true
         }
-        observer = created
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
-        refresh()
+        return false
     }
 
-    private static func focusedPID() -> pid_t? {
+    private func readFocusedSpotlightElement() -> AXUIElement? {
         let systemWide = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(systemWide, 0.05)
         var out: CFTypeRef?
         guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &out) == .success,
-              let raw = out, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+              let raw = out, CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+            return nil
+        }
+        let element = raw as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, 0.05)
         var focusedPID: pid_t = 0
-        guard AXUIElementGetPid(raw as! AXUIElement, &focusedPID) == .success, focusedPID > 0 else { return nil }
-        return focusedPID
+        guard AXUIElementGetPid(element, &focusedPID) == .success, focusedPID > 0,
+              isSpotlightPID(focusedPID) else {
+            return nil
+        }
+        var roleOut: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleOut) == .success,
+              let role = roleOut as? String, Self.textRoles.contains(role) else {
+            return nil
+        }
+        var subroleOut: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleOut) == .success,
+           let subrole = subroleOut as? String, subrole == Self.secureSubrole {
+            return nil
+        }
+        return element
     }
 }

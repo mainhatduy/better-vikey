@@ -106,7 +106,6 @@ final class EventTapHost {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             // A click can move the caret, so the word being typed is forgotten.
             core.mouseClick()
-            spotlight.refresh()
             return Unmanaged.passUnretained(event)
         case .keyDown, .keyUp, .flagsChanged:
             if event.getIntegerValueField(.eventSourceUserData) == KeyInjector.marker || HotkeyRecording.isActive {
@@ -150,10 +149,11 @@ final class EventTapHost {
                 return Unmanaged.passUnretained(event)
             }
             let target = event.getIntegerValueField(.eventTargetUnixProcessID)
-            if type == .keyDown && spotlight.matches(target: target) {
-                // Post at this tap with inter-key pacing so Spotlight processes U+202F and every backspace.
-                let injector = KeyInjector { $0.tapPostEvent(proxy) }
-                injector.apply(edit, strategy: .spotlight)
+            if type == .keyDown, let spotlightElement = spotlight.focusedTextElement(target: target) {
+                if !AXTextInjector.apply(edit, to: spotlightElement, postTap: { $0.tapPostEvent(proxy) }) {
+                    let injector = KeyInjector { $0.tapPostEvent(proxy) }
+                    injector.apply(edit, strategy: edit.canSelect(vk: vk, flags: flags) ? .chromeOmnibox : .standard)
+                }
             } else if type == .keyDown && omnibox.matches(target: target) && edit.canSelect(vk: vk, flags: flags) {
                 // Post at this tap so the replacement precedes the next queued physical key.
                 let injector = KeyInjector { $0.tapPostEvent(proxy) }
