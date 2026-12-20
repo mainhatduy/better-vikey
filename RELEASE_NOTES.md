@@ -1,5 +1,17 @@
 # Release notes
 
+## v0.0.2
+
+### Tiếng Việt
+
+- Sửa lỗi đúp ký tự khi gõ tiếng Việt trong macOS Spotlight (`p+h+o+t+o` → `phoôt`, `c+a+i+s` → `caái`) trên cả macOS 13–26 (`com.apple.Spotlight`) và macOS 27+ Siri AI (`com.apple.campo` / `com.apple.CampoRemoteService`).
+- Nhận diện cửa sổ Spotlight đang hiển thị kể cả khi `CGEvent` báo PID của ứng dụng nền phía sau, và thay thế văn bản trực tiếp qua Accessibility API (`AXUIElement`) theo đúng offset UTF-16 để tránh xung đột với gợi ý inline autocomplete.
+
+### English
+
+- Fix duplicated characters when typing Vietnamese in macOS Spotlight (`p+h+o+t+o` → `phoôt`, `c+a+i+s` → `caái`) on both macOS 13–26 (`com.apple.Spotlight`) and macOS 27+ Siri AI (`com.apple.campo` / `com.apple.CampoRemoteService`).
+- Detect visible Spotlight panels even when `CGEvent` reports the underlying active app's PID, and replace composed text atomically through the Accessibility API (`AXUIElement`) with accurate UTF-16 caret offsets.
+
 ## v0.0.1
 
 ### Tiếng Việt
