@@ -24,7 +24,7 @@ A native macOS (macOS 13+, Apple Silicon / Universal) Vietnamese input method po
 1. Quit EVKey or any other third-party Vietnamese IME. Select the macOS **ABC** input source.
 2. Build from source or open `build/Better-ViKey.app`.
 3. In **System Settings → Privacy & Security**, enable **Accessibility** for Better-ViKey. Enable **Input Monitoring** if macOS prompts for it, then reopen the app if asked.
-4. Switch UI language (`Tiếng Việt` / `English`) anytime from the Menu Bar popup (**Language**) or the **System** tab in Settings.
+4. Switch UI language (`Tiếng Việt` / `English`) anytime from the **System** tab in Settings.
 
 The app uses bundle ID `com.mainhatduy.bettervikey` and stores its configuration in `~/Library/Application Support/Better-ViKey`.
 

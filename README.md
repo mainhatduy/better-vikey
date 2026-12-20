@@ -24,7 +24,7 @@ Bộ gõ tiếng Việt thuần macOS (macOS 13+, Apple Silicon / Universal) s�
 1. Thoát EVKey hoặc các bộ gõ bên thứ ba khác. Chọn nguồn nhập **ABC** của macOS.
 2. Build từ mã nguồn hoặc mở `build/Better-ViKey.app`.
 3. Trong **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, bật **Trợ năng** cho Better-ViKey. Bật **Giám sát đầu vào** nếu macOS yêu cầu. Mở lại ứng dụng nếu được nhắc.
-4. Để chuyển ngôn ngữ giao diện (`Tiếng Việt` / `English`), mở popup trên thanh menu ở mục **Ngôn ngữ** hoặc vào tab **Hệ thống** trong cửa sổ Cài đặt.
+4. Để chuyển ngôn ngữ giao diện (`Tiếng Việt` / `English`), vào tab **Hệ thống** trong cửa sổ Cài đặt.
 
 Ứng dụng dùng bundle ID `com.mainhatduy.bettervikey` và lưu cấu hình tại `~/Library/Application Support/Better-ViKey`.
 
