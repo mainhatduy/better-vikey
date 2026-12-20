@@ -22,11 +22,6 @@ struct PopupView: View {
         ]
     }
 
-    private static let languageChoices: [ChoiceOption<UILanguage>] = [
-        ChoiceOption(value: .vi, label: "Tiếng Việt"),
-        ChoiceOption(value: .en, label: "English"),
-    ]
-
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.sm) {
@@ -84,15 +79,6 @@ struct PopupView: View {
                 selected: state.settings.codeTable
             ) { table in
                 state.updateSettings { $0.codeTable = table }
-            }
-
-            PopupChoiceSection(
-                title: UIStrings.tr("system.uiLanguage"),
-                systemImage: "globe",
-                choices: Self.languageChoices,
-                selected: state.settings.uiLanguage
-            ) { language in
-                state.updateSettings { $0.uiLanguage = language }
             }
 
             Divider()
