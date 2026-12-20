@@ -1,4 +1,5 @@
 import AppKit
+import EVKeyKit
 
 /// Phần của phím tắt mà `TranslateHotkey` chưa có: tổ hợp chỉ có phím bổ trợ, đếm, so sánh trùng.
 /// Tổ hợp có phím thường do `TranslateHotkey.capture` tạo; nhãn hiển thị do `TranslateHotkey.labels`.
@@ -24,6 +25,20 @@ enum HotkeyChord {
     static func same(_ a: String, _ b: String) -> Bool {
         guard a != "none", b != "none" else { return false }
         return normalized(a) == normalized(b)
+    }
+
+    /// Ký hiệu của một tổ hợp như `ctrl+alt+z`; `none` hiện là "Tắt".
+    static func label(_ chord: String) -> String {
+        if chord == "none" { return UIStrings.tr("keys.hotkey.none") }
+        return chord.split(separator: "+").map { part -> String in
+            switch part {
+            case "ctrl": "⌃"
+            case "alt": "⌥"
+            case "shift": "⇧"
+            case "cmd", "win": "⌘"
+            default: part.uppercased()
+            }
+        }.joined(separator: " ")
     }
 
     private static func normalized(_ chord: String) -> [String] {

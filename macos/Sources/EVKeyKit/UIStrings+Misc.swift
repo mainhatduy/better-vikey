@@ -16,54 +16,44 @@ extension UIStrings {
     private static let miscTable: [String: (vi: String, en: String)] = [
         "advanced": ("Nâng cao", "Advanced"),
         // Welcome screen
-        "welcome.title": ("Chào mừng đến EVKey", "Welcome to EVKey"),
+        "welcome.title": ("Chào mừng đến Better-ViKey", "Welcome to Better-ViKey"),
         "welcome.sub": (
-            "Ba bước nhỏ là gõ được tiếng Việt. Mọi thứ khác chỉnh sau ở các mục bên trái.",
-            "Three small steps and you can type Vietnamese. Everything else can be tuned later from the left."),
-        "welcome.stepInput": ("Chọn kiểu gõ bạn quen", "Pick the input method you know"),
-        "welcome.stepToggle": ("Chuyển Việt ⇄ Anh", "Switch Vietnamese ⇄ English"),
+            "Thiết lập nhanh trong 3 bước.",
+            "Quick setup in 3 steps."),
+        "welcome.stepInput": ("Kiểu gõ", "Input method"),
+        "welcome.stepToggle": ("Chuyển Việt ⇄ Anh", "Switch V ⇄ E"),
         "welcome.toggleLine": (
-            "Bấm %@ bất cứ lúc nào. Đổi phím ở mục Phím tắt.", "Press %@ at any time. Change it under Hotkeys."),
+            "Nhấn %@ bất cứ lúc nào.", "Press %@ anytime."),
         "welcome.toggleNone": (
-            "Chưa đặt phím tắt; bấm icon EVKey trên thanh menu để chuyển.",
-            "No hotkey set; click the EVKey menu bar icon to switch."),
-        "welcome.stepTry": ("Gõ thử", "Try it"),
-        "welcome.tryTelex": (
-            "Ví dụ: vieejt nam → việt nam, ddaay → đây", "Example: vieejt nam → việt nam, ddaay → đây"),
-        "welcome.tryVni": (
-            "Ví dụ: vie65t nam → việt nam, d9a6y → đây", "Example: vie65t nam → việt nam, d9a6y → đây"),
+            "Nhấn icon Better-ViKey trên thanh menu để chuyển.",
+            "Click the Better-ViKey menu bar icon to switch."),
+        "welcome.stepTry": ("Gõ thử", "Try typing"),
+        "welcome.tryTelex": ("vieejt nam → việt nam", "vieejt nam → việt nam"),
+        "welcome.tryVni": ("vie65t nam → việt nam", "vie65t nam → việt nam"),
         "welcome.skip": ("Bỏ qua", "Skip"),
         "welcome.start": ("Bắt đầu", "Get started"),
 
         // Macro import (UniKey / OpenKey)
-        "macroImport.title": ("Nhập từ UniKey / OpenKey", "Import from UniKey / OpenKey"),
-        "macroImport.desc": (
-            "Chọn file gõ tắt đã xuất từ UniKey hoặc OpenKey.", "Pick a macro file exported from UniKey or OpenKey."),
+        "macroImport.title": ("Nhập UniKey / OpenKey", "Import UniKey / OpenKey"),
         "macroImport.replace": ("Thay toàn bộ", "Replace all"),
-        "macroImport.button": ("Chọn file…", "Choose file…"),
-        "macroImport.done": ("Đã nhập %ld từ gõ tắt", "Imported %ld macros"),
+        "macroImport.button": ("Nhập…", "Import…"),
+        "macroImport.done": ("Đã nhập %ld gõ tắt", "Imported %ld macros"),
         "macroImport.confirm": (
-            "Xóa toàn bộ gõ tắt hiện có rồi nhập file này?", "Delete all current macros and import this file?"),
+            "Xóa toàn bộ gõ tắt hiện có rồi nhập?", "Delete all current macros and import?"),
         "macroImport.replaceAction": ("Thay toàn bộ", "Replace all"),
 
         // Backup
         "backup.heading": ("Sao lưu", "Backup"),
-        "backup.exportTitle": ("Xuất cấu hình", "Export settings"),
-        "backup.exportDesc": (
-            "Lưu cài đặt và gõ tắt thành một file. Không chứa API key.",
-            "Saves settings and macros as one file. API keys are never included."),
+        "backup.exportTitle": ("Xuất cấu hình", "Export config"),
         "backup.exportButton": ("Xuất", "Export"),
         "backup.exportDone": ("Đã lưu %@", "Saved %@"),
-        "backup.importTitle": ("Nhập cấu hình", "Import settings"),
-        "backup.importDesc": (
-            "Thay cài đặt và gõ tắt bằng file đã xuất.", "Replaces settings and macros with an exported file."),
+        "backup.importTitle": ("Nhập cấu hình", "Import config"),
         "backup.importButton": ("Chọn file…", "Choose file…"),
         "backup.importConfirm": (
-            "Thay toàn bộ cài đặt và gõ tắt bằng file này?", "Replace all settings and macros with this file?"),
-        "backup.importDone": ("Đã nhập cấu hình", "Settings imported"),
+            "Thay toàn bộ cài đặt và gõ tắt?", "Replace all settings and macros?"),
+        "backup.importDone": ("Đã nhập cấu hình", "Config imported"),
         "backup.importAction": ("Thay thế", "Replace"),
-        "backup.failed": ("Không thực hiện được", "Could not complete"),
-        "backup.readFailed": ("Không đọc được file: %@", "Could not read the file: %@"),
-        "backup.writeFailed": ("Không ghi được file: %@", "Could not write the file: %@"),
+        "backup.readFailed": ("Không đọc được file: %@", "Read failed: %@"),
+        "backup.writeFailed": ("Không ghi được file: %@", "Write failed: %@"),
     ]
 }

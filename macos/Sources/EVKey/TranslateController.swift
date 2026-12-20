@@ -14,7 +14,7 @@ final class TranslatePanel: NSPanel {
 final class TranslateController {
     static let shared = TranslateController()
 
-    private static let width: CGFloat = 340
+    private static let width: CGFloat = 300
     private static let maxHeight: CGFloat = 360
 
     private let model = TranslateModel()

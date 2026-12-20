@@ -18,6 +18,7 @@ private struct PopupRowHighlight<Content: View>: View {
 
     @State private var hovered = false
     @ObservedObject private var appearance = GlassAppearance.shared
+    @Environment(\.colorScheme) private var scheme
 
     init(pressed: Bool, leadingInset: CGFloat, @ViewBuilder content: () -> Content) {
         self.pressed = pressed
@@ -26,16 +27,22 @@ private struct PopupRowHighlight<Content: View>: View {
     }
 
     var body: some View {
+        let tokens = Tokens(scheme)
+        let monochrome = appearance.accent == .graphite
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         content
-            .foregroundStyle(hovered ? Color.white : Color.primary)
+            .foregroundStyle(hovered ? (monochrome ? tokens.primaryFg : Color.white) : tokens.fg)
             .padding(.leading, leadingInset)
             .padding(.trailing, 10)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if hovered {
-                    BrandFill().clipShape(shape).shadow(color: appearance.accent.shadow, radius: 5, y: 2)
+                    if monochrome {
+                        shape.fill(tokens.primary)
+                    } else {
+                        BrandFill().clipShape(shape).shadow(color: appearance.accent.shadow, radius: 5, y: 2)
+                    }
                 }
             }
             .contentShape(Rectangle())

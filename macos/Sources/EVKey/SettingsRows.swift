@@ -26,10 +26,11 @@ struct SettingsToggleLine: View {
 struct SettingsToggleRow: View {
     let title: String
     var subtitle: String? = nil
+    var beta = false
     @Binding var isOn: Bool
 
     var body: some View {
-        SettingsToggleLine(title: title, subtitle: subtitle, isOn: $isOn)
+        SettingsToggleLine(title: title, subtitle: subtitle, beta: beta, isOn: $isOn)
             .settingsBlock()
     }
 }
@@ -85,24 +86,28 @@ struct SettingsRowLabel: View {
     var subtitle: String? = nil
     /// Shows a "Beta" capsule after the title.
     var beta = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(tokens.fg)
                 if beta {
                     Text("Beta")
-                        .font(.system(size: 9, weight: .semibold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color.accentColor.opacity(0.18), in: Capsule())
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(tokens.fgMuted)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(tokens.control, in: Capsule())
                 }
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.primary.opacity(0.65))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(tokens.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

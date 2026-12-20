@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject private var state = AppState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     /// True on the very first open; closing the welcome card records it in UserDefaults.
     @State private var showWelcome = !WelcomeView.seen
     /// +1 when the last tab change moved down the sidebar, -1 when it moved up; the new page slides in from that side.
@@ -14,8 +15,10 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             SettingsSidebar(navigation: navigation, onSelect: select)
-                .frame(width: 200)
-            Divider()
+                .frame(width: 172)
+            Rectangle()
+                .fill(Tokens(scheme).separator)
+                .frame(width: 1)
             VStack(alignment: .leading, spacing: 0) {
                 notices
                 ScrollView {
@@ -39,7 +42,7 @@ struct SettingsView: View {
             .animation(.easeInOut(duration: 0.25), value: state.accessibilityTrusted)
             .animation(.easeInOut(duration: 0.25), value: state.configError)
         }
-        .frame(minWidth: 760, minHeight: 540)
+        .frame(minWidth: 680, minHeight: 500)
         .glassBackdrop()
         .overlay(alignment: .topTrailing) {
             SettingsPinButton()
@@ -103,10 +106,9 @@ struct SettingsView: View {
         switch navigation.tab {
         case .typing: SettingsTypingTab()
         case .macro: SettingsMacroTab()
-        case .keys: SettingsKeysTab()
         case .apps: SettingsAppsTab()
-        case .system: SettingsSystemTab()
         case .translate: SettingsTranslateTab()
+        case .system: SettingsSystemTab()
         }
     }
 }
@@ -116,21 +118,30 @@ private struct SettingsNotice: View {
     let text: String
     let buttonTitle: String
     let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         HStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(tokens.warning)
             Text(text)
                 .font(.system(size: 12))
+                .foregroundStyle(tokens.fg)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button(buttonTitle, action: action)
+                .buttonStyle(PressButtonStyle())
                 .pointerCursor()
         }
         .padding(12)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding([.horizontal, .top], 16)
+        .background(tokens.warning.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(tokens.warning.opacity(0.25), lineWidth: 1)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 36)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }

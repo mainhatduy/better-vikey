@@ -6,17 +6,19 @@ struct SettingsPinButton: View {
     // Starts pinned: the window controller sets `.floating` at creation. Touching `.shared` here would recurse, because
     // the controller builds this view while it is still initialising.
     @State private var pinned = true
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         Button {
             pinned.toggle()
             SettingsWindowController.shared.setPinned(pinned)
         } label: {
             Image(systemName: pinned ? "pin.fill" : "pin")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(pinned ? Color.accentColor : Color.primary.opacity(0.7))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(pinned ? tokens.fg : tokens.fgMuted)
                 .frame(width: 26, height: 26)
-                .background(pinned ? Color.accentColor.opacity(0.15) : Color.clear, in: Circle())
+                .background(pinned ? tokens.control : Color.clear, in: Circle())
         }
             .pointerCursor()
         .buttonStyle(.plain)

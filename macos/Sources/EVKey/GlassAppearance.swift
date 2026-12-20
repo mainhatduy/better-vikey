@@ -48,8 +48,8 @@ final class GlassAppearance: ObservableObject {
 
     private init() {
         theme = Theme(rawValue: defaults.string(forKey: "glass.theme") ?? "") ?? .system
-        accent = Accent(rawValue: defaults.string(forKey: "glass.accent") ?? "") ?? .ocean
-        material = SurfaceMaterial(rawValue: defaults.string(forKey: "glass.material") ?? "") ?? .glass
+        accent = Accent(rawValue: defaults.string(forKey: "glass.accent") ?? "") ?? .graphite
+        material = SurfaceMaterial(rawValue: defaults.string(forKey: "glass.material") ?? "") ?? .plain
         transparency = defaults.object(forKey: "glass.transparency") as? Int ?? Self.defaultTransparency
     }
 
@@ -66,13 +66,13 @@ final class GlassAppearance: ObservableObject {
 
     func reset() {
         theme = .system
-        accent = .ocean
-        material = .glass
+        accent = .graphite
+        material = .plain
         transparency = Self.defaultTransparency
     }
 }
 
-private struct GlassSurface<S: Shape>: ViewModifier {
+private struct GlassSurface<S: InsettableShape>: ViewModifier {
     let shape: S
     @ObservedObject private var appearance = GlassAppearance.shared
     @Environment(\.colorScheme) private var scheme
@@ -82,7 +82,9 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         let tint = (scheme == .dark ? Color.black : Color.white).opacity(appearance.tintOpacity(scheme))
         if appearance.material == .plain {
-            content.background(Color(nsColor: .windowBackgroundColor), in: shape)
+            content
+                .background(Tokens(scheme).window, in: shape)
+                .overlay { shape.strokeBorder(Tokens(scheme).cardBorder, lineWidth: 1) }
         } else if #available(macOS 26.0, *) {
             content.glassEffect(.regular.tint(tint), in: shape).overlay { lightSheen }
         } else {
@@ -112,7 +114,20 @@ extension View {
 
     /// Glass behind a whole window: the window itself must be non-opaque (see `SettingsWindowController`).
     func glassBackdrop() -> some View {
-        background { Color.clear.modifier(GlassSurface(shape: Rectangle())).ignoresSafeArea() }
+        background { BackdropFill().ignoresSafeArea() }
+    }
+}
+
+private struct BackdropFill: View {
+    @ObservedObject private var appearance = GlassAppearance.shared
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if appearance.material == .plain {
+            Tokens(scheme).window
+        } else {
+            Color.clear.modifier(GlassSurface(shape: Rectangle()))
+        }
     }
 }
 

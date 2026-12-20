@@ -9,10 +9,22 @@ struct SettingsGeminiKeyRow: View {
     @State private var busy = false
     /// The last outcome (checking, saved, deleted or an error); nil falls back to whether a key is saved.
     @State private var outcome: (text: String, isError: Bool)?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         VStack(alignment: .leading, spacing: 8) {
-            SettingsRowLabel(title: UIStrings.tr("gemini.key"), subtitle: UIStrings.tr("gemini.key.detail"))
+            HStack(spacing: 6) {
+                Text(UIStrings.tr("gemini.key"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(tokens.fg)
+                Text("Keychain")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(tokens.fgMuted)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(tokens.control, in: Capsule())
+            }
             HStack(spacing: 8) {
                 SecureField(
                     state.geminiKeySaved ? UIStrings.tr("gemini.key.placeholderSet") : UIStrings.tr("gemini.key.placeholderUnset"),
@@ -21,17 +33,20 @@ struct SettingsGeminiKeyRow: View {
                     .disableAutocorrection(true)
                     .onSubmit(save)
                 Button(UIStrings.tr("gemini.key.save"), action: save)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PressButtonStyle(primary: true))
                     .disabled(busy || key.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button(UIStrings.tr("gemini.key.delete"), role: .destructive, action: delete)
-                    .disabled(busy || !state.geminiKeySaved)
+                if state.geminiKeySaved {
+                    Button(UIStrings.tr("gemini.key.delete"), role: .destructive, action: delete)
+                        .buttonStyle(PressButtonStyle())
+                        .disabled(busy)
+                }
             }
             Text(statusText)
                 .font(.system(size: 11))
-                .foregroundStyle(outcome?.isError == true ? Color.red : Color.primary.opacity(0.65))
+                .foregroundStyle(outcome?.isError == true ? tokens.danger : tokens.fgMuted)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .settingsBlock()
     }
 

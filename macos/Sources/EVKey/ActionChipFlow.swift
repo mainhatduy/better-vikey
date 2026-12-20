@@ -36,19 +36,24 @@ private struct ActionChip: View {
 
     var body: some View {
         let tokens = Tokens(scheme)
+        let monochrome = appearance.accent == .graphite
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12))
-                .foregroundStyle(hovered ? Color.white : tokens.fg)
+                .foregroundStyle(hovered ? (monochrome ? tokens.primaryFg : Color.white) : tokens.fg)
                 .fixedSize()
                 .padding(.horizontal, 11)
                 .padding(.vertical, 4)
                 .background {
                     if hovered {
-                        BrandFill().clipShape(Capsule()).shadow(color: appearance.accent.shadow, radius: 4, y: 2)
+                        if monochrome {
+                            Capsule().fill(tokens.primary)
+                        } else {
+                            BrandFill().clipShape(Capsule()).shadow(color: appearance.accent.shadow, radius: 4, y: 2)
+                        }
                     } else {
                         Capsule().fill(tokens.card)
-                        Capsule().strokeBorder(tokens.cardBorder, lineWidth: 0.5)
+                        Capsule().strokeBorder(tokens.cardBorder, lineWidth: 1)
                     }
                 }
                 .contentShape(Capsule())

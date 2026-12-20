@@ -17,16 +17,21 @@ struct PressButtonStyle: ButtonStyle {
 
     private func styled(_ configuration: Configuration) -> some View {
         let tokens = Tokens(scheme)
+        let monochrome = appearance.accent == .graphite
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return pressed(
             configuration.label
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(primary ? Color.white : tokens.fg)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(primary ? (monochrome ? tokens.primaryFg : Color.white) : tokens.fg)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
                 .background {
                     if primary {
-                        BrandFill().clipShape(shape).shadow(color: appearance.accent.shadow, radius: 4, y: 2)
+                        if monochrome {
+                            shape.fill(tokens.primary)
+                        } else {
+                            BrandFill().clipShape(shape).shadow(color: appearance.accent.shadow, radius: 4, y: 2)
+                        }
                     } else {
                         shape.fill(appearance.material == .glass ? tokens.lgBtn : tokens.control)
                     }

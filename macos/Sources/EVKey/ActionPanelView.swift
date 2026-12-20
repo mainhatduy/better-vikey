@@ -9,7 +9,8 @@ struct ActionPanelView: View {
     @ObservedObject private var state = AppState.shared
     @Environment(\.colorScheme) private var scheme
 
-    private static let corner: CGFloat = 14
+    @ObservedObject private var appearance = GlassAppearance.shared
+    private static let corner: CGFloat = 12
 
     var body: some View {
         let ms = state.settings.translatePopupMs
@@ -20,7 +21,11 @@ struct ActionPanelView: View {
         .frame(width: ActionPanelController.width)
         .background(WindowDragArea())
         .glassSurface(cornerRadius: Self.corner)
-        .liquidGlassEdge(cornerRadius: Self.corner)
+        .overlay {
+            if appearance.material == .glass {
+                Color.clear.liquidGlassEdge(cornerRadius: Self.corner)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
         .overlay(alignment: .topTrailing) { tools }
     }
@@ -44,12 +49,12 @@ struct ActionPanelView: View {
     /// the translate popup; while loading a click does nothing, so extra clicks on a chosen entry cannot close it.
     private func text(_ string: String) -> some View {
         let body = Text(string)
-            .font(.system(size: 15, weight: .medium))
-            .lineSpacing(7)
+            .font(.system(size: 14.5, weight: .regular))
+            .lineSpacing(6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 14)
-            .padding(.leading, 18)
-            .padding(.trailing, 70)
+            .padding(.leading, 16)
+            .padding(.trailing, 64)
             .padding(.bottom, 16)
         // Natural height when it fits; scrolls only past the controller's max height.
         return ViewThatFits(in: .vertical) {
