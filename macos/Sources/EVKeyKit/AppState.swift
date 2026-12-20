@@ -42,7 +42,9 @@ public final class AppState: ObservableObject {
     private let foreground = ForegroundWatcher()
     private let omnibox = ChromeOmniboxDetector()
 
-    private init() {}
+    private init() {
+        UIStrings.language = settings.uiLanguage
+    }
 
     /// Starts the tap, the watchers and polling. Idempotent.
     public func start() {

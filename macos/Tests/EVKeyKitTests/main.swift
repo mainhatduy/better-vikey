@@ -121,6 +121,34 @@ do {
 }
 try? FileManager.default.removeItem(atPath: legacyDir)
 
+// UI language defaults, live string switching, and persistence.
+check(EVSettings.defaults.uiLanguage == .vi, "EVSettings.defaults.uiLanguage defaults to .vi")
+check(UIStrings.language == .vi, "UIStrings.language defaults to .vi")
+do {
+    let previous = UIStrings.language
+    defer { UIStrings.language = previous }
+    for key in ["tab.typing", "system.uiLanguage", "smart.restore", "popup.quit"] {
+        UIStrings.language = .vi
+        let vi = UIStrings.tr(key)
+        UIStrings.language = .en
+        let en = UIStrings.tr(key)
+        check(vi != en && !vi.isEmpty && !en.isEmpty, "UIStrings.tr(\"\(key)\") differs between .vi and .en")
+    }
+}
+let langDir = FileManager.default.temporaryDirectory
+    .appendingPathComponent("evkit-check-lang-\(UUID().uuidString)").path
+do {
+    try FileManager.default.createDirectory(atPath: langDir, withIntermediateDirectories: true)
+    var settings = EVSettings.defaults
+    settings.uiLanguage = .en
+    try SettingsStore.save(directory: langDir, settings: settings, macros: [:])
+    let reloaded = try SettingsStore.load(directory: langDir)
+    check(reloaded.settings.uiLanguage == .en, "uiLanguage = .en survives SettingsStore.save and SettingsStore.load")
+} catch {
+    check(false, "uiLanguage persistence threw: \(error)")
+}
+try? FileManager.default.removeItem(atPath: langDir)
+
 runMiscChecks()
 runOmniboxChecks()
 

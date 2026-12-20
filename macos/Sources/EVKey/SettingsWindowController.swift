@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import EVKeyKit
 import SwiftUI
 
@@ -17,6 +18,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate {
     private let navigation = SettingsNavigation()
     private let window: NSWindow
     private var pinItem: NSToolbarItem?
+    private var cancellables = Set<AnyCancellable>()
 
     private override init() {
         let hosting = NSHostingController(rootView: SettingsView(navigation: navigation))
@@ -33,6 +35,17 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         window.level = .normal
+
+        Publishers.CombineLatest(
+            navigation.$tab,
+            AppState.shared.$settings.map(\.uiLanguage).removeDuplicates()
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] tab, _ in
+            self?.window.title = tab.title
+            self?.refreshPinItem()
+        }
+        .store(in: &cancellables)
     }
 
     /// Shows the window, optionally jumping to a tab. `nil` keeps the current tab.

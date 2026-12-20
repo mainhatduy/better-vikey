@@ -95,3 +95,15 @@ fn config_with_legacy_translate_and_action_keys_loads_and_drops_them_on_save() {
         assert!(!saved.contains(key), "saved config.toml still contains {key}");
     }
 }
+
+#[test]
+fn ui_language_defaults_to_vi_and_persists_en() {
+    use evkey_engine::settings::{save, Loaded, Settings, UiLanguage};
+    assert_eq!(Settings::default().ui_language, UiLanguage::Vi);
+    let d = temp_dir("ui-language");
+    let mut l = Loaded::default();
+    l.settings.ui_language = UiLanguage::En;
+    save(&d, &l).unwrap();
+    let reloaded = load(&d).unwrap();
+    assert_eq!(reloaded.settings.ui_language, UiLanguage::En);
+}

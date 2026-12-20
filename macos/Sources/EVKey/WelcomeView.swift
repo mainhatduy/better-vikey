@@ -26,6 +26,18 @@ struct WelcomeView: View {
 
     private var card: some View {
         VStack(spacing: Space.sm) {
+            HStack {
+                Spacer()
+                Picker("", selection: state.binding(\.uiLanguage)) {
+                    Text("Tiếng Việt").tag(UILanguage.vi)
+                    Text("English").tag(UILanguage.en)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .fixedSize()
+            }
+
             LogoMark(letter: "V", size: 44)
 
             Text(UIStrings.misc("welcome.title"))

@@ -16,6 +16,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         GlassAppearance.shared.applyTheme()
         AppState.shared.start()
+        if DebugOptions.screenshotPath != nil || DebugOptions.show != nil,
+           let debugLang = DebugOptions.language {
+            AppState.shared.settings.uiLanguage = debugLang
+            UIStrings.language = debugLang
+        }
         statusItem = StatusItemController()
         banner = BannerController()
         banner?.start()

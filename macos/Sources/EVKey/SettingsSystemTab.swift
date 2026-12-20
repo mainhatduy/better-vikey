@@ -22,7 +22,7 @@ struct SettingsSystemTab: View {
                     Text("Tiếng Việt").tag(UILanguage.vi)
                     Text("English").tag(UILanguage.en)
                 }
-                .pickerStyle(.menu)
+                .pickerStyle(.segmented)
 
                 Toggle(
                     UIStrings.tr("system.launchAtLogin"),
