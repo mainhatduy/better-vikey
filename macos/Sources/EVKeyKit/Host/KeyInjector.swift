@@ -25,12 +25,17 @@ public struct KeyInjector {
     private static let emptyChar: UInt16 = 0x202F
     private static let unicodeChunk = 20
 
-    enum Strategy { case standard, chromeOmnibox }
+    enum Strategy { case standard, chromeOmnibox, spotlight }
 
     private let send: (CGEvent) -> Void
+    private let pause: () -> Void
 
-    init(send: @escaping (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }) {
+    init(
+        send: @escaping (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) },
+        pause: @escaping () -> Void = { usleep(1500) }
+    ) {
         self.send = send
+        self.pause = pause
     }
 
     func apply(_ edit: TextEdit, strategy: Strategy = .standard) {
@@ -43,8 +48,15 @@ public struct KeyInjector {
             typeUnits(edit.text, flags: [])
             return
         }
-        if edit.prefixEmptyChar { typeUnits([Self.emptyChar]) }
-        for _ in 0..<edit.backspaces { tapKey(Self.backspace) }
+        let paced = strategy == .spotlight
+        if edit.prefixEmptyChar {
+            typeUnits([Self.emptyChar])
+            if paced { pause() }
+        }
+        for _ in 0..<edit.backspaces {
+            tapKey(Self.backspace)
+            if paced { pause() }
+        }
         let (units, back) = MacroVars.splitCursor(MacroVars.expand(edit.text))
         typeUnits(units)
         var resent = 1
