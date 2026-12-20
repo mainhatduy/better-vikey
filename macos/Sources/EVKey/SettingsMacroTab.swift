@@ -1,86 +1,111 @@
 import EVKeyKit
 import SwiftUI
 
-/// "Gõ tắt": editable abbreviation table. "Thêm gõ tắt" adds an empty row after the last filled one, deleting a stored
-/// row writes the file at once, and Save needs both fields of every row that has any text. Rows are validated and
-/// saved by `AppState.saveMacros`.
+/// Macros tab: case matching, 2-column macro rows, Add / Import / Save actions, and variable strip.
 struct SettingsMacroTab: View {
     @ObservedObject private var state = AppState.shared
     @State private var rows: [MacroRow] = []
     @State private var error: String?
+    @State private var importMessage: String?
+    @State private var importFailed = false
+    @Environment(\.colorScheme) private var scheme
 
     private struct MacroRow: Identifiable {
         let id = UUID()
         var key: String
         var value: String
-        /// The abbreviation as stored on disk; nil for a row that was never saved.
         var saved: String?
     }
 
-    /// Rows whose empty field blocked the last Save.
     @State private var incomplete: Set<UUID> = []
 
     private func isBlank(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        SettingsPage(
-            title: UIStrings.tr("tab.macro"),
-            note: UIStrings.tr("macro.note")
-        ) {
-            // Không có cờ bật/tắt gõ tắt trong cấu hình (engine tự bật khi có macro), nên danh sách luôn hiện.
+        let tokens = Tokens(scheme)
+        SettingsPage(title: UIStrings.tr("tab.macro")) {
             SettingsCard {
                 SettingsToggleLine(
-                    title: UIStrings.tr("smart.macroCase"), subtitle: UIStrings.tr("smart.macroCase.detail"),
+                    title: UIStrings.tr("smart.macroCase"),
                     isOn: state.binding(\.autoCapsMacro))
             }
+
             SettingsCard {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach($rows) { $row in
                         HStack(spacing: 8) {
                             TextField(UIStrings.tr("macro.key"), text: $row.key)
                                 .textFieldStyle(.roundedBorder)
-                                .overlay(invalidOutline(row, empty: isBlank(row.key)))
-                                .frame(width: 180)
+                                .overlay(invalidOutline(row, empty: isBlank(row.key), tokens: tokens))
+                                .frame(width: 150)
                             TextField(UIStrings.tr("macro.value"), text: $row.value)
                                 .textFieldStyle(.roundedBorder)
-                                .overlay(invalidOutline(row, empty: isBlank(row.value)))
-                            Button(UIStrings.tr("macro.delete")) { delete(row) }
-                                .buttonStyle(PressButtonStyle())
+                                .overlay(invalidOutline(row, empty: isBlank(row.value), tokens: tokens))
+                            Button {
+                                delete(row)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(tokens.fgMuted)
+                                    .frame(width: 24, height: 24)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .pointerCursor()
+                            .help(UIStrings.tr("macro.delete"))
                         }
                         .transition(.opacity)
                     }
-                    HStack {
+
+                    HStack(spacing: 8) {
                         Button(UIStrings.tr("macro.add"), action: addRow)
-                        .buttonStyle(PressButtonStyle(primary: true))
+                            .buttonStyle(PressButtonStyle())
+                        SettingsMacroImportButton(
+                            onImported: { count in
+                                importMessage = UIStrings.misc("macroImport.done", count)
+                                importFailed = false
+                                reload()
+                            },
+                            onFailed: { message in
+                                importMessage = message
+                                importFailed = true
+                            })
                         Spacer()
                         Button(UIStrings.tr("macro.save"), action: save)
-                            .buttonStyle(PressButtonStyle())
+                            .buttonStyle(PressButtonStyle(primary: true))
                             .keyboardShortcut(.defaultAction)
                     }
                     .padding(.top, 4)
+
+                    Text("{date}  {time}  {clipboard}  {cursor}")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(tokens.fgMuted)
+                        .padding(.top, 2)
+
                     if let error {
                         Text(error)
                             .font(.system(size: 12))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(tokens.danger)
+                    }
+                    if let importMessage {
+                        SettingsResultText(text: importMessage, isError: importFailed)
                     }
                 }
                 .padding(14)
             }
-            SettingsMacroImportRow(onImported: reload)
         }
         .onAppear(perform: reload)
     }
 
-    /// Adds an empty row unless the last row is still empty, so the button never stacks blank rows.
     private func addRow() {
         guard rows.last.map({ !isBlank($0.key) || !isBlank($0.value) }) ?? true else { return }
         withAnimation(.easeInOut(duration: 0.2)) { rows.append(MacroRow(key: "", value: "")) }
     }
 
     @ViewBuilder
-    private func invalidOutline(_ row: MacroRow, empty: Bool) -> some View {
+    private func invalidOutline(_ row: MacroRow, empty: Bool, tokens: Tokens) -> some View {
         if empty && incomplete.contains(row.id) {
-            RoundedRectangle(cornerRadius: 5).stroke(Color.red, lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 5).stroke(tokens.danger, lineWidth: 1.5)
         }
     }
 
@@ -90,7 +115,6 @@ struct SettingsMacroTab: View {
         incomplete = []
     }
 
-    /// Removing a stored row takes effect at once, without pressing Save.
     private func delete(_ row: MacroRow) {
         withAnimation(.easeInOut(duration: 0.2)) { rows.removeAll { $0.id == row.id } }
         if rows.isEmpty { rows.append(MacroRow(key: "", value: "")) }

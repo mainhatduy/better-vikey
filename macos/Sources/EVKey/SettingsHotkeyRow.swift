@@ -32,7 +32,7 @@ struct SettingsHotkeyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                SettingsRowLabel(title: title, subtitle: subtitle)
+                SettingsRowLabel(title: title, subtitle: subtitle.isEmpty ? nil : subtitle)
                 Spacer(minLength: 12)
                 HStack(spacing: 4) {
                     Button(action: toggleRecording) { field }

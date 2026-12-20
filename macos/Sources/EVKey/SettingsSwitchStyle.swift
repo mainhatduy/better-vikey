@@ -19,20 +19,30 @@ struct SettingsSwitchStyle: ToggleStyle {
         let isOn: Bool
         let large: Bool
         @Environment(\.colorScheme) private var scheme
+        @ObservedObject private var appearance = GlassAppearance.shared
 
         func makeBody(configuration: Configuration) -> some View {
-            let width: CGFloat = large ? 54 : 40
-            let height: CGFloat = large ? 32 : 24
+            let tokens = Tokens(scheme)
+            let monochrome = appearance.accent == .graphite
+            let width: CGFloat = large ? 48 : 38
+            let height: CGFloat = large ? 28 : 22
             let inset: CGFloat = 3
             let knob = height - inset * 2
-            let knobWidth = configuration.isPressed ? knob * 1.35 : knob
+            let knobWidth = configuration.isPressed ? knob * 1.3 : knob
             let travel = width - inset * 2 - knobWidth
             ZStack(alignment: .leading) {
-                Capsule().fill(Tokens(scheme).switchOff)
-                BrandFill().clipShape(Capsule()).opacity(isOn ? 1 : 0)
+                Capsule().fill(tokens.switchOff)
+                Group {
+                    if monochrome {
+                        Capsule().fill(tokens.primary)
+                    } else {
+                        BrandFill().clipShape(Capsule())
+                    }
+                }
+                .opacity(isOn ? 1 : 0)
                 Capsule()
-                    .fill(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+                    .fill(isOn && monochrome ? tokens.primaryFg : .white)
+                    .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
                     .frame(width: knobWidth, height: knob)
                     .offset(x: inset + (isOn ? travel : 0))
             }

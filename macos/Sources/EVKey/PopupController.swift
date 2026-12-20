@@ -21,13 +21,11 @@ final class PopupController {
 
     private init() {
         let hosting = NSHostingController(rootView: PopupView())
-        // The window is a fixed size that fits both sections expanded; only the glass inside animates. Resizing the
-        // window in step with a SwiftUI animation is what made the popup jump.
-        hosting.sizingOptions = []
+        hosting.sizingOptions = [.preferredContentSize]
 
         panel = PopupPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
         panel.contentViewController = hosting
-        panel.setContentSize(NSSize(width: 320, height: 470))
+        panel.setContentSize(NSSize(width: 260, height: hosting.view.fittingSize.height))
         panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
         panel.level = .statusBar
@@ -40,6 +38,9 @@ final class PopupController {
 
         NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification, object: panel)
             .sink { [weak self] _ in self?.clickedAway() }
+            .store(in: &observers)
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel)
+            .sink { [weak self] _ in self?.reposition() }
             .store(in: &observers)
     }
 

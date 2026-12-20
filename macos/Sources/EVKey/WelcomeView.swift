@@ -16,6 +16,7 @@ struct WelcomeView: View {
     @ObservedObject private var state = AppState.shared
     @State private var tryText = ""
     @FocusState private var tryFocused: Bool
+    @Environment(\.colorScheme) private var scheme
 
     private static let inputChoices: [ChoiceOption<InputKind>] = [
         ChoiceOption(value: .telex, label: "Telex"),
@@ -35,29 +36,31 @@ struct WelcomeView: View {
     }
 
     private var card: some View {
-        VStack(spacing: 6) {
-            LogoMark(letter: "V", size: 64)
+        let tokens = Tokens(scheme)
+        return VStack(spacing: 6) {
+            LogoMark(letter: "V", size: 48)
             Text(UIStrings.misc("welcome.title"))
-                .font(.system(size: 22, weight: .bold))
-                .padding(.top, 8)
+                .font(.system(size: 19, weight: .bold))
+                .foregroundStyle(tokens.fg)
+                .padding(.top, 6)
             Text(UIStrings.misc("welcome.sub"))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12.5))
+                .foregroundStyle(tokens.fgMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 10)
+                .padding(.bottom, 8)
 
             if !state.accessibilityTrusted {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 15))
+                        .foregroundStyle(tokens.warning)
                     SettingsRowLabel(title: UIStrings.tr("typing.access.missing"), subtitle: UIStrings.tr("typing.access.missingDetail"))
                     Spacer(minLength: 8)
                     Button(UIStrings.tr("common.openSettings"), action: state.openAccessibilitySettings)
                         .buttonStyle(PressButtonStyle(primary: true))
                 }
-                .padding(12)
+                .padding(10)
                 .settingsBlock()
                 .padding(.bottom, 6)
             }
@@ -92,19 +95,22 @@ struct WelcomeView: View {
             }
             .padding(.top, 18)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 28)
-        .padding(.bottom, 22)
-        .frame(width: 500)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .liquidGlassEdge(cornerRadius: 20)
-        .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
+        .padding(.horizontal, 24)
+        .padding(.top, 24)
+        .padding(.bottom, 20)
+        .frame(width: 420)
+        .background(tokens.window, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(tokens.cardBorder, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.18), radius: 20, y: 8)
     }
 
     private var hotkeyLine: String {
         let hotkey = state.settings.toggleHotkey
         if hotkey == "none" { return UIStrings.misc("welcome.toggleNone") }
-        return UIStrings.misc("welcome.toggleLine", SettingsKeysTab.hotkeyLabel(hotkey))
+        return UIStrings.misc("welcome.toggleLine", HotkeyChord.label(hotkey))
     }
 
     private var tryPlaceholder: String {
@@ -117,10 +123,10 @@ struct WelcomeView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background { BrandFill().clipShape(Circle()) }
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundStyle(Tokens(scheme).primaryFg)
+                .frame(width: 22, height: 22)
+                .background(Tokens(scheme).primary, in: Circle())
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))

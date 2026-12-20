@@ -35,7 +35,7 @@ final class ActionPanelModel: ObservableObject {
 @MainActor
 final class ActionPanelController {
     static let shared = ActionPanelController()
-    static let width: CGFloat = 340
+    static let width: CGFloat = 300
     private static let maxHeight: CGFloat = 480
 
     private let model = ActionPanelModel()

@@ -13,31 +13,27 @@ struct SettingsSystemTab: View {
 
     var body: some View {
         SettingsPage(title: UIStrings.tr("tab.system")) {
-            SettingsHeading(UIStrings.tr("system.lookHeading"))
             SettingsGroup {
                 SettingsGlassSection()
-                SettingsGlassSection(advanced: true)
-            }
-
-            SettingsHeading(UIStrings.tr("system.systemHeading"))
-            SettingsGroup {
                 SettingsMenuRow(
                     title: UIStrings.tr("system.uiLanguage"),
                     choices: Self.languageChoices,
                     selection: state.binding(\.uiLanguage))
                 SettingsToggleRow(
                     title: UIStrings.tr("system.launchAtLogin"),
-                    subtitle: UIStrings.tr("system.launchAtLogin.detail"),
                     isOn: Binding(
                         get: { state.autostart },
                         set: { value in state.perform { try state.setAutostart(value) } }))
                 SettingsToggleRow(
                     title: UIStrings.tr("system.speakOnSwitch"),
-                    subtitle: UIStrings.tr("system.speakOnSwitch.detail"),
                     isOn: state.binding(\.toggleSound))
             }
 
             SettingsAdvanced(pane: "system") {
+                SettingsHeading(UIStrings.tr("system.lookHeading"))
+                SettingsGroup {
+                    SettingsGlassSection(advanced: true)
+                }
 
                 SettingsHeading(UIStrings.tr("system.configFiles"))
                 SettingsCard {

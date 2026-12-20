@@ -19,14 +19,8 @@ struct SettingsTranslateTab: View {
         ]
     }
 
-    private let actionHints: [TranslateAction: String] = [
-        .show: "hint.translate_action.show",
-        .copy: "hint.translate_action.copy",
-        .replace: "hint.translate_action.replace",
-    ]
-
     private let providerChoices: [ChoiceOption<TranslateProvider>] = [
-        ChoiceOption(value: .google, label: "Google Translate"),
+        ChoiceOption(value: .google, label: "Google"),
         ChoiceOption(value: .gemini, label: "Gemini"),
     ]
 
@@ -34,7 +28,7 @@ struct SettingsTranslateTab: View {
         SettingsPage(title: UIStrings.tr("tab.translate")) {
             SettingsGroup {
                 SettingsHotkeyRow(
-                    id: "translate", title: UIStrings.tr("translate.hotkey"), subtitle: UIStrings.tr("translate.hotkey.detail"),
+                    id: "translate", title: UIStrings.tr("translate.hotkey"), subtitle: "",
                     chord: state.binding(\.translateHotkey), recorder: $recorder,
                     others: [state.settings.actionHotkey, state.settings.toggleHotkey],
                     conflictNames: [
@@ -42,7 +36,7 @@ struct SettingsTranslateTab: View {
                         state.settings.toggleHotkey: UIStrings.tr("keys.toggle"),
                     ])
                 SettingsHotkeyRow(
-                    id: "actions", title: UIStrings.tr("actions.hotkey"), subtitle: UIStrings.tr("actions.hotkey.detail"),
+                    id: "actions", title: UIStrings.tr("actions.hotkey"), subtitle: "",
                     chord: state.binding(\.actionHotkey), recorder: $recorder,
                     others: [state.settings.translateHotkey, state.settings.toggleHotkey],
                     conflictNames: [
@@ -50,19 +44,19 @@ struct SettingsTranslateTab: View {
                         state.settings.toggleHotkey: UIStrings.tr("keys.toggle"),
                     ])
                 SettingsChoiceRow(
-                    title: UIStrings.tr("translate.action"), subtitle: UIStrings.tr("translate.action.detail"),
-                    choices: actionChoices, selection: state.binding(\.translateAction), hints: actionHints)
-                SettingsMenuRow(
-                    title: UIStrings.tr("translate.service"), subtitle: UIStrings.tr("translate.service.detail"),
+                    title: UIStrings.tr("translate.action"),
+                    choices: actionChoices, selection: state.binding(\.translateAction))
+                SettingsChoiceRow(
+                    title: UIStrings.tr("translate.service"),
                     choices: providerChoices, selection: state.binding(\.translateProvider))
             }
 
             SettingsAdvanced(pane: "translate") {
-                SettingsGroup { displayTimeRow }
+                SettingsGroup {
+                    displayTimeRow
+                    SettingsGeminiKeyRow()
+                }
             }
-
-            SettingsHeading(UIStrings.tr("gemini.heading"))
-            SettingsGeminiKeyRow()
         }
         .onAppear(perform: loadDisplayTime)
     }
@@ -71,7 +65,7 @@ struct SettingsTranslateTab: View {
 
     private var displayTimeRow: some View {
         HStack(spacing: 12) {
-            SettingsRowLabel(title: UIStrings.tr("translate.displayTime"), subtitle: UIStrings.tr("translate.displayTime.detail"))
+            SettingsRowLabel(title: UIStrings.tr("translate.displayTime"))
             Spacer(minLength: 12)
             TextField("", text: $timeText)
                 .textFieldStyle(.roundedBorder)

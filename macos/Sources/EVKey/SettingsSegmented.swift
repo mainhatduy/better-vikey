@@ -11,21 +11,29 @@ struct SettingsSegmented<Value: Hashable>: View {
 
     var body: some View {
         let tokens = Tokens(scheme)
+        let monochrome = appearance.accent == .graphite
         HStack(spacing: 0) {
             ForEach(choices) { choice in
                 let selected = selection == choice.value
                 Text(choice.label)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(selected ? Color.white : tokens.fg)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(selected ? (monochrome ? tokens.primaryFg : Color.white) : tokens.fg)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 6)
                     .background {
                         if selected {
-                            BrandFill()
-                                .clipShape(Capsule())
-                                .shadow(color: appearance.accent.shadow, radius: 4, y: 2)
-                                .matchedGeometryEffect(id: "thumb", in: thumb)
+                            Group {
+                                if monochrome {
+                                    Capsule().fill(tokens.primary)
+                                } else {
+                                    BrandFill()
+                                        .clipShape(Capsule())
+                                        .shadow(color: appearance.accent.shadow, radius: 4, y: 2)
+                                }
+                            }
+                            .matchedGeometryEffect(id: "thumb", in: thumb)
                         }
                     }
                     .contentShape(Rectangle())

@@ -5,7 +5,7 @@ import SwiftUI
 /// Selected sidebar tab, shared between the window and callers that want a specific tab.
 final class SettingsNavigation: ObservableObject {
     /// `EVKEY_DEBUG_TAB=<tab>` mở thẳng mục đó, để chụp màn hình từng trang.
-    @Published var tab: SettingsTab = DebugOptions.tab.flatMap(SettingsTab.init(rawValue:)) ?? .typing
+    @Published var tab: SettingsTab = DebugOptions.tab.flatMap(SettingsTab.fromDebug) ?? .typing
 }
 
 /// Owns the Bảng điều khiển window. It is created once and reused; closing only hides it.
@@ -23,7 +23,7 @@ final class SettingsWindowController {
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.setContentSize(NSSize(width: 760, height: 540))
+        window.setContentSize(NSSize(width: 680, height: 500))
         window.isReleasedWhenClosed = false
         window.center()
         window.level = .floating

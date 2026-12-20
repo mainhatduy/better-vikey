@@ -4,6 +4,7 @@ import SwiftUI
 /// `collapsible` true: một hàng hiện giá trị hiện tại, bấm để mở danh sách (Bảng mã).
 struct PopupChoiceSection<Value: Hashable>: View {
     let title: String
+    var systemImage: String? = nil
     let choices: [ChoiceOption<Value>]
     let selected: Value
     var collapsible = true
@@ -18,6 +19,12 @@ struct PopupChoiceSection<Value: Hashable>: View {
                     withAnimation(Motion.slide(0.3)) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 8) {
+                        if let systemImage {
+                            Image(systemName: systemImage)
+                                .font(.system(size: 13))
+                                .opacity(0.7)
+                                .frame(width: 16)
+                        }
                         Text(title).font(.system(size: 13))
                         Spacer(minLength: 8)
                         Text(currentLabel)
@@ -29,7 +36,7 @@ struct PopupChoiceSection<Value: Hashable>: View {
                             .rotationEffect(.degrees(expanded ? 90 : 0))
                     }
                 }
-                .buttonStyle(PopupRowStyle(leadingInset: 32))
+                .buttonStyle(PopupRowStyle(leadingInset: systemImage == nil ? 32 : 10))
                 .pointerCursor()
             } else {
                 Text(title.uppercased())

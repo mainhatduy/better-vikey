@@ -1,82 +1,117 @@
+import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// "Ứng dụng loại trừ": bundle IDs where EVKey never converts keys. Saved when the editor loses focus.
+/// Excluded apps tab: clean app list with name, muted monospace bundle ID, and delete button.
 struct SettingsAppsTab: View {
     @ObservedObject private var state = AppState.shared
-    @State private var text = ""
+    @State private var manualBundleID = ""
     @State private var notice: String?
-    @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SettingsPage(
-            title: UIStrings.tr("tab.apps"),
-            note: UIStrings.tr("apps.note")
-        ) {
+        let tokens = Tokens(scheme)
+        SettingsPage(title: UIStrings.tr("tab.apps")) {
             SettingsGroup {
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $text)
-                        .font(.system(size: 12, design: .monospaced))
-                        .focused($focused)
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .frame(height: 220)
-                    if text.isEmpty {
-                        // Trùng đúng chỗ chữ đầu tiên của TextEditor: padding 6 + lineFragmentPadding 5 của NSTextView,
-                        // để con trỏ nhập nằm ngay trước chữ gợi ý chứ không lệch lên trên.
-                        Text("com.apple.Safari")
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 6)
-                            .padding(.leading, 11)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .padding(12)
-                .settingsBlock()
-                HStack(spacing: 10) {
-                    Menu(UIStrings.tr("apps.addRunning")) {
-                        ForEach(state.runningApps()) { app in
-                            Button(app.name) { add(app.bundleID) }
+                if !state.settings.excludedAppsMacos.isEmpty {
+                    SettingsCard {
+                        ForEach(Array(state.settings.excludedAppsMacos.enumerated()), id: \.element) { index, bundleID in
+                            if index > 0 { SettingsDivider() }
+                            appRow(bundleID: bundleID, tokens: tokens)
                         }
                     }
-                    .fixedSize()
-                    Button(UIStrings.tr("apps.addRecent"), action: addLastApp)
-                        .buttonStyle(PressButtonStyle())
-                    Spacer()
                 }
-                .padding(12)
-                .settingsBlock()
+
+                SettingsCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            TextField("com.apple.Safari", text: $manualBundleID)
+                                .font(.system(size: 12, design: .monospaced))
+                                .textFieldStyle(.roundedBorder)
+                                .onSubmit(addManual)
+                            Button(UIStrings.tr("apps.add"), action: addManual)
+                                .buttonStyle(PressButtonStyle())
+                                .disabled(manualBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                        HStack(spacing: 10) {
+                            Menu(UIStrings.tr("apps.addRunning")) {
+                                ForEach(state.runningApps()) { app in
+                                    Button(app.name) { add(app.bundleID) }
+                                }
+                            }
+                            .fixedSize()
+                            Button(UIStrings.tr("apps.addRecent"), action: addLastApp)
+                                .buttonStyle(PressButtonStyle())
+                            Spacer()
+                        }
+                    }
+                    .padding(12)
+                }
             }
+
             if let notice {
                 Text(notice)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(tokens.fgMuted)
             }
         }
-        .onAppear { text = state.settings.excludedAppsMacos.joined(separator: "\n") }
-        .onChange(of: focused) { isFocused in
-            if !isFocused { commit() }
+    }
+
+    private func appRow(bundleID: String, tokens: Tokens) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(appName(for: bundleID))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(tokens.fg)
+                Text(bundleID)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(tokens.fgMuted)
+            }
+            Spacer(minLength: 8)
+            Button {
+                remove(bundleID)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tokens.fgMuted)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pointerCursor()
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
-    private var entries: [String] {
-        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    private func appName(for bundleID: String) -> String {
+        if let running = state.runningApps().first(where: { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }) {
+            return running.name
+        }
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            return FileManager.default.displayName(atPath: url.path)
+        }
+        return bundleID
     }
 
-    private func commit() {
-        let list = entries
-        state.updateSettings { $0.excludedAppsMacos = list }
+    private func addManual() {
+        let trimmed = manualBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        add(trimmed)
+        manualBundleID = ""
     }
 
     private func add(_ bundleID: String) {
-        var list = entries
+        notice = nil
+        var list = state.settings.excludedAppsMacos
         if !list.contains(where: { $0.caseInsensitiveCompare(bundleID) == .orderedSame }) {
             list.append(bundleID)
+            state.updateSettings { $0.excludedAppsMacos = list }
         }
-        text = list.joined(separator: "\n")
-        state.updateSettings { $0.excludedAppsMacos = list }
+    }
+
+    private func remove(_ bundleID: String) {
+        state.updateSettings { $0.excludedAppsMacos.removeAll { $0 == bundleID } }
     }
 
     private func addLastApp() {
@@ -84,7 +119,6 @@ struct SettingsAppsTab: View {
             notice = UIStrings.tr("apps.empty")
             return
         }
-        notice = nil
         add(app.bundleID)
     }
 }

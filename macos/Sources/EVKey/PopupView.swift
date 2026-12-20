@@ -2,94 +2,90 @@ import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// Menu bar popup: mode switch, input method and code table pickers, and entry points to the control panel.
+/// Menu bar popup: compact 260pt panel with mode switch, inline 4-way input method, encoding, and shortcuts.
 struct PopupView: View {
     @ObservedObject private var state = AppState.shared
+    @Environment(\.colorScheme) private var scheme
 
-    private static var inputChoices: [ChoiceOption<InputKind>] {
-        [
-            ChoiceOption(value: .telex, label: "Telex"),
-            ChoiceOption(value: .vni, label: "VNI"),
-            ChoiceOption(value: .simpleTelex1, label: "Simple Telex 1"),
-            ChoiceOption(value: .simpleTelex2, label: "Simple Telex 2"),
-        ]
-    }
+    private static let inputChoices: [ChoiceOption<InputKind>] = [
+        ChoiceOption(value: .telex, label: "Telex"),
+        ChoiceOption(value: .vni, label: "VNI"),
+        ChoiceOption(value: .simpleTelex1, label: "ST1"),
+        ChoiceOption(value: .simpleTelex2, label: "ST2"),
+    ]
 
     private static var tableChoices: [ChoiceOption<CodeTable>] {
         [
             ChoiceOption(value: .unicode, label: "Unicode"),
-            ChoiceOption(value: .tcvn3, label: "TCVN3 (ABC)"),
-            ChoiceOption(value: .vniWindows, label: "VNI Windows"),
+            ChoiceOption(value: .tcvn3, label: "TCVN3"),
+            ChoiceOption(value: .vniWindows, label: "VNI"),
             ChoiceOption(value: .unicodeCompound, label: UIStrings.tr("codeTable.unicodeCompound")),
         ]
     }
 
     var body: some View {
+        let tokens = Tokens(scheme)
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                LogoMark(letter: state.isEnglish ? "E" : "V", size: 30)
+            HStack(spacing: 8) {
+                LogoMark(letter: state.isEnglish ? "E" : "V", size: 26)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(UIStrings.tr("popup.header")).font(.system(size: 13, weight: .semibold))
-                    Text("\(currentLabel(Self.inputChoices, state.settings.inputType)) · \(currentLabel(Self.tableChoices, state.settings.codeTable))")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                    Text(UIStrings.tr("popup.header"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(tokens.fg)
+                    Text(state.isEnglish ? UIStrings.tr("hero.english") : currentLabel(Self.inputChoices, state.settings.inputType))
+                        .font(.system(size: 11))
+                        .foregroundStyle(tokens.fgMuted)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
                 Toggle("", isOn: vietnameseBinding)
                     .labelsHidden()
                     .toggleStyle(SettingsSwitchStyle())
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 6)
 
             if let app = excludedApp {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 11))
+                        .foregroundStyle(tokens.warning)
                     Text(UIStrings.tr("popup.excluded", app))
-                        .font(.system(size: 11.5))
-                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 11))
+                        .foregroundStyle(tokens.fg)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .padding(.horizontal, 4)
-                .padding(.bottom, 6)
+                .background(tokens.warning.opacity(0.12), in: Capsule())
+                .padding(.horizontal, 6)
+                .padding(.bottom, 4)
             }
 
-            Divider().padding(.horizontal, 8).padding(.bottom, 2)
+            SettingsSegmented(choices: Self.inputChoices, selection: state.binding(\.inputType))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
 
-            PopupChoiceSection(
-                title: UIStrings.tr("popup.inputMethod"), choices: Self.inputChoices,
-                selected: state.settings.inputType, collapsible: false
-            ) { kind in
-                state.updateSettings { $0.inputType = kind }
-            }
+            Rectangle().fill(tokens.separator).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 3)
 
-            Divider().padding(.horizontal, 8).padding(.vertical, 4)
-
-            PopupChoiceSection(title: UIStrings.tr("popup.codeTable"), choices: Self.tableChoices, selected: state.settings.codeTable) { table in
+            PopupChoiceSection(title: UIStrings.tr("popup.codeTable"), systemImage: "textformat.abc", choices: Self.tableChoices, selected: state.settings.codeTable) { table in
                 state.updateSettings { $0.codeTable = table }
             }
 
-            Divider().padding(.horizontal, 8).padding(.vertical, 4)
+            Rectangle().fill(tokens.separator).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 3)
 
             PopupRow(title: UIStrings.tr("popup.macros"), systemImage: "text.badge.plus") { openSettings(.macro) }
             PopupRow(title: UIStrings.tr("popup.controlPanel"), systemImage: "gearshape", hint: "⌘,") { openSettings(nil) }
             PopupRow(title: UIStrings.tr("popup.quit"), systemImage: "power", hint: "⌘Q") { NSApp.terminate(nil) }
         }
         .padding(6)
-        .frame(width: 308)
-        .glassSurface(cornerRadius: 14)
-        // Taps on the glass that miss a button are swallowed; taps on the transparent area below it close the popup.
-        .onTapGesture {}
+        .frame(width: 248)
+        .glassSurface(cornerRadius: 12)
         .padding(6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .contentShape(Rectangle())
-        .onTapGesture { PopupController.shared.hide() }
-
+        .frame(width: 260)
+        .fixedSize(horizontal: false, vertical: true)
         .background(shortcuts)
         .noFocusRing()
     }
@@ -98,7 +94,6 @@ struct PopupView: View {
         Binding(get: { !state.isEnglish }, set: { state.setEnglish(!$0) })
     }
 
-    /// Tên ứng dụng phía trước khi nó nằm trong danh sách loại trừ.
     private var excludedApp: String? {
         guard let app = state.lastApp, state.settings.excludedAppsMacos.contains(app.bundleID) else { return nil }
         return app.name
@@ -113,7 +108,6 @@ struct PopupView: View {
         SettingsWindowController.shared.show(tab: tab)
     }
 
-    /// Shortcuts only fire while the popup is key. Hidden zero-size buttons carry them.
     private var shortcuts: some View {
         VStack {
             Button("") { openSettings(nil) }

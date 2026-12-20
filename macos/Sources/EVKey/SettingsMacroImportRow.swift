@@ -2,33 +2,22 @@ import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// Import of a UniKey / OpenKey macro file. "Replace all" drops the current macros first (after a confirmation);
-/// otherwise imported abbreviations overwrite same-named ones and the rest stay.
-struct SettingsMacroImportRow: View {
+/// Compact import button for UniKey / OpenKey macro files.
+struct SettingsMacroImportButton: View {
     @ObservedObject private var state = AppState.shared
-    /// Called after a successful import so the macro table shows the new rows.
-    let onImported: () -> Void
-    @State private var replace = false
-    @State private var message: String?
-    @State private var failed = false
+    let onImported: (Int) -> Void
+    let onFailed: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsActionRow(title: UIStrings.misc("macroImport.title"), subtitle: UIStrings.misc("macroImport.desc")) {
-                HStack(spacing: 12) {
-                    Toggle(UIStrings.misc("macroImport.replace"), isOn: $replace)
-                        .toggleStyle(.checkbox)
-                    Button(UIStrings.misc("macroImport.button"), action: pick)
-                        .buttonStyle(PressButtonStyle())
-                }
-            }
-            if let message {
-                SettingsResultText(text: message, isError: failed)
-            }
+        Menu(UIStrings.misc("macroImport.button")) {
+            Button(UIStrings.misc("macroImport.title")) { pick(replace: false) }
+            Button(UIStrings.misc("macroImport.replace")) { pick(replace: true) }
         }
+        .fixedSize()
+        .pointerCursor()
     }
 
-    private func pick() {
+    private func pick(replace: Bool) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -43,12 +32,9 @@ struct SettingsMacroImportRow: View {
         }
         do {
             let count = try state.importMacros(from: url, replace: replace)
-            message = UIStrings.misc("macroImport.done", count)
-            failed = false
-            onImported()
+            onImported(count)
         } catch {
-            message = error.localizedDescription
-            failed = true
+            onFailed(error.localizedDescription)
         }
     }
 }

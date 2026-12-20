@@ -1,11 +1,9 @@
 import EVKeyKit
 import SwiftUI
 
-/// The translate popup: only the translated text, a red error, or a muted "Translating…".
-/// A thin bar along the top drains over the display time once the result or error is shown.
+/// The translate popup: translated text, error, or "Translating…" with a 2pt top drain bar.
 struct TranslateView: View {
     @ObservedObject var model: TranslateModel
-    /// Observed so a live UI language switch and a changed display time redraw.
     @ObservedObject private var state = AppState.shared
     @Environment(\.colorScheme) private var scheme
 
@@ -13,13 +11,12 @@ struct TranslateView: View {
         let ms = state.settings.translatePopupMs
         VStack(spacing: 0) {
             DrainBar(active: model.status != .loading && ms > 0, token: model.token, seconds: Double(ms) / 1000)
-            // Natural height when it fits; scrolls only past the controller's max height.
             ViewThatFits(in: .vertical) {
                 padded
                 ScrollView { padded }
             }
         }
-        .frame(width: 340)
+        .frame(width: 300)
         .glassSurface(cornerRadius: 12)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
@@ -28,11 +25,11 @@ struct TranslateView: View {
 
     private var padded: some View {
         content
-            .font(.system(size: 15, weight: .medium))
-            .lineSpacing(7)
+            .font(.system(size: 14.5, weight: .regular))
+            .lineSpacing(6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 14)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
             .padding(.bottom, 16)
     }
 
@@ -40,9 +37,10 @@ struct TranslateView: View {
         switch model.status {
         case .loading:
             Text(UIStrings.tr("translate.loading"))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tokens(scheme).fgMuted)
         case .ok:
             Text(model.result)
+                .foregroundStyle(Tokens(scheme).fg)
         case .failed(let failure):
             Text(failure.message)
                 .foregroundStyle(Tokens(scheme).danger)
@@ -50,26 +48,32 @@ struct TranslateView: View {
     }
 }
 
-/// 3 pt bar flush with the top edge. It stays in place (hidden) while loading and when the display time is "never".
+/// 2 pt bar flush with the top edge; drains over the display time.
 struct DrainBar: View {
     let active: Bool
-    /// Restarts the drain each time the popup starts loading or settles.
     let token: Int
     let seconds: Double
     @State private var drained = false
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var appearance = GlassAppearance.shared
 
     var body: some View {
-        BrandLine()
-            .frame(maxWidth: .infinity)
-            .frame(height: 3)
-            .scaleEffect(x: drained ? 0 : 1, anchor: .leading)
-            .opacity(active ? 1 : 0)
-            .task(id: token) {
-                drained = false
-                guard active else { return }
-                // Let the full bar render first, so the drain animates from full.
-                try? await Task.sleep(nanoseconds: 30_000_000)
-                withAnimation(.linear(duration: seconds)) { drained = true }
+        Group {
+            if appearance.accent == .graphite {
+                Tokens(scheme).fgMuted.opacity(0.6)
+            } else {
+                BrandLine()
             }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 2)
+        .scaleEffect(x: drained ? 0 : 1, anchor: .leading)
+        .opacity(active ? 1 : 0)
+        .task(id: token) {
+            drained = false
+            guard active else { return }
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            withAnimation(.linear(duration: seconds)) { drained = true }
+        }
     }
 }

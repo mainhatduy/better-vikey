@@ -1,22 +1,25 @@
 import SwiftUI
 
-/// Một hàng của bảng hành động: ô icon màu, nhãn, badge AI tuỳ chọn. Rê chuột thì nền `brand-fill` chữ trắng; mờ và không
-/// bấm được khi tắt.
+/// Action menu row: monochrome SF Symbol, label, and optional muted AI badge.
 struct ActionMenuRow: View {
     let symbol: String
-    let tile: [Color]
     let title: String
     var ai = false
     var enabled = true
     let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         Button(action: action) {
-            HStack(spacing: 10) {
-                ActionTile(symbol: symbol, colors: tile)
-                Text(title).font(.system(size: 13.5))
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .opacity(0.75)
+                    .frame(width: 18)
+                Text(title).font(.system(size: 13))
                 Spacer(minLength: 0)
-                if ai { AIBadge() }
+                if ai { AIBadge(tokens: tokens) }
             }
         }
         .buttonStyle(PopupRowStyle())
@@ -26,32 +29,16 @@ struct ActionMenuRow: View {
     }
 }
 
-/// Ô vuông 22pt bo 6, nền gradient màu riêng của từng hành động, icon trắng.
-struct ActionTile: View {
-    let symbol: String
-    let colors: [Color]
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 22, height: 22)
-            .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-    }
-}
-
-/// Badge "AI" nền `brand-fill`.
+/// Muted "AI" capsule badge.
 struct AIBadge: View {
+    let tokens: Tokens
+
     var body: some View {
         Text("AI")
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(tokens.fgMuted)
             .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background { BrandFill().clipShape(Capsule()) }
+            .padding(.vertical, 1.5)
+            .background(tokens.control, in: Capsule())
     }
 }

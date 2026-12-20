@@ -27,7 +27,7 @@ enum Accent: String, CaseIterable, Identifiable {
         case .orchid: (0xE0A8FF, 0x7A3AD0, 0xA0359F, 0xC02E6E)
         case .sunset: (0xFFC27A, 0xC2410C, 0xC8325E, 0x9B3BC4)
         case .mint: (0x7EE8D8, 0x0F766E, 0x0E7490, 0x0369A1)
-        case .graphite: (0xC3CAD8, 0x3C4250, 0x4E5566, 0x2C303A)
+        case .graphite: (0x9CA3AF, 0x27272A, 0x18181B, 0x09090B)
         }
     }
 
@@ -89,15 +89,20 @@ struct Tokens {
 
     init(_ scheme: ColorScheme) { dark = scheme == .dark }
 
-    var fg: Color { dark ? Color(hex: 0xF5F5F7) : Color(hex: 0x1D1D1F) }
-    var fgMuted: Color { dark ? Color(hex: 0xA1A1A6) : Color(hex: 0x5B5B60) }
-    var card: Color { dark ? .white.opacity(0.06) : .white.opacity(0.80) }
-    var cardBorder: Color { dark ? .white.opacity(0.10) : .black.opacity(0.08) }
+    var window: Color { dark ? Color(hex: 0x161619) : Color(hex: 0xFFFFFF) }
+    var sidebar: Color { dark ? Color(hex: 0x111114) : Color(hex: 0xFAFAFA) }
+    var surface: Color { dark ? Color(hex: 0x222226) : Color(hex: 0xF4F4F5) }
+    var primary: Color { dark ? Color(hex: 0xF4F4F5) : Color(hex: 0x18181B) }
+    var primaryFg: Color { dark ? Color(hex: 0x141416) : Color(hex: 0xFFFFFF) }
+    var fg: Color { dark ? Color(hex: 0xF4F4F5) : Color(hex: 0x141416) }
+    var fgMuted: Color { dark ? Color(hex: 0x9CA3AF) : Color(hex: 0x6B7280) }
+    var card: Color { surface }
+    var cardBorder: Color { dark ? .white.opacity(0.09) : .black.opacity(0.08) }
     var lgCard: Color { dark ? .white.opacity(0.07) : .white.opacity(0.46) }
     var lgBtn: Color { dark ? .white.opacity(0.11) : .white.opacity(0.55) }
-    var separator: Color { dark ? .white.opacity(0.08) : .black.opacity(0.08) }
-    var control: Color { dark ? .white.opacity(0.10) : .black.opacity(0.06) }
-    var switchOff: Color { dark ? .white.opacity(0.16) : .black.opacity(0.16) }
+    var separator: Color { dark ? .white.opacity(0.06) : .black.opacity(0.06) }
+    var control: Color { dark ? .white.opacity(0.08) : .black.opacity(0.05) }
+    var switchOff: Color { dark ? .white.opacity(0.18) : .black.opacity(0.16) }
     var hover: Color { dark ? .white.opacity(0.06) : .black.opacity(0.05) }
     var rimTop: Color { .white.opacity(dark ? 0.38 : 0.95) }
     var rimBottom: Color { .white.opacity(dark ? 0.06 : 0.22) }
@@ -105,8 +110,6 @@ struct Tokens {
     var success: Color { dark ? Color(hex: 0x30D158) : Color(hex: 0x1E8E3E) }
     var warning: Color { dark ? Color(hex: 0xFFB340) : Color(hex: 0xB25000) }
     var danger: Color { dark ? Color(hex: 0xFF6961) : Color(hex: 0xC62828) }
-    /// Nền đặc (Reduce Transparency, lớp phủ banner).
-    var surface: Color { dark ? Color(hex: 0x1E1E20) : Color(hex: 0xF2F2F4) }
 }
 
 /// Đường cong chuyển động chung (MASTER.md › Motion).

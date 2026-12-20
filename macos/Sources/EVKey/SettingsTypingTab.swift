@@ -1,26 +1,12 @@
 import EVKeyKit
 import SwiftUI
 
-/// "Gõ tiếng Việt": thẻ trạng thái, cách gõ, viết hoa, và phần nâng cao (bỏ dấu, gõ nhanh).
+/// Typing tab: flat status row, core typing & hotkey controls, and advanced options.
 struct SettingsTypingTab: View {
     @ObservedObject private var state = AppState.shared
+    @State private var recorder: String?
+    @Environment(\.colorScheme) private var scheme
 
-    private static let inputHints: [InputKind: String] = [
-        .telex: "hint.input_type.telex",
-        .vni: "hint.input_type.vni",
-        .simpleTelex1: "hint.input_type.simple_telex1",
-        .simpleTelex2: "hint.input_type.simple_telex2",
-    ]
-    private static let toneHints: [TonePlacement: String] = [
-        .new: "hint.tone_placement.new",
-        .old: "hint.tone_placement.old",
-    ]
-    private static let tableHints: [CodeTable: String] = [
-        .unicode: "hint.code_table.unicode",
-        .tcvn3: "hint.code_table.tcvn3",
-        .vniWindows: "hint.code_table.vni_windows",
-        .unicodeCompound: "hint.code_table.unicode_compound",
-    ]
     private static let inputChoices: [ChoiceOption<InputKind>] = [
         ChoiceOption(value: .telex, label: "Telex"),
         ChoiceOption(value: .vni, label: "VNI"),
@@ -44,104 +30,109 @@ struct SettingsTypingTab: View {
         ]
     }
 
+    private static var tempOffChoices: [ChoiceOption<TempOffKey>] {
+        [
+            ChoiceOption(value: .none, label: UIStrings.tr("keys.tempOff.none")),
+            ChoiceOption(value: .ctrl, label: "⌃"),
+            ChoiceOption(value: .alt, label: "⌥"),
+        ]
+    }
+
     private var inputLabel: String {
         Self.inputChoices.first { $0.value == state.settings.inputType }?.label ?? ""
     }
 
-    var body: some View {
-        SettingsPage(title: UIStrings.tr("tab.typing")) {
-            SettingsHero(inputLabel: inputLabel)
+    private var vietnameseBinding: Binding<Bool> {
+        Binding(get: { !state.isEnglish }, set: { state.setEnglish(!$0) })
+    }
 
-            SettingsHeading(UIStrings.tr("typing.group.input"))
+    var body: some View {
+        let tokens = Tokens(scheme)
+        SettingsPage(title: UIStrings.tr("tab.typing")) {
+            statusRow(tokens: tokens)
+
             SettingsGroup {
-                inputTypeRow
+                SettingsMenuRow(
+                    title: UIStrings.tr("typing.inputMethod"),
+                    choices: Self.inputChoices,
+                    selection: state.binding(\.inputType))
+
+                SettingsHotkeyRow(
+                    id: "toggle",
+                    title: UIStrings.tr("keys.toggle"),
+                    subtitle: "",
+                    chord: state.binding(\.toggleHotkey),
+                    recorder: $recorder,
+                    others: [state.settings.translateHotkey, state.settings.actionHotkey],
+                    conflictNames: [
+                        state.settings.translateHotkey: UIStrings.tr("translate.hotkey"),
+                        state.settings.actionHotkey: UIStrings.tr("actions.hotkey"),
+                    ],
+                    allowsModifierOnly: true)
+
                 SettingsCard {
                     SettingsToggleLine(
-                        title: UIStrings.tr("smart.spellCheck"), subtitle: UIStrings.tr("smart.spellCheck.detail"),
+                        title: UIStrings.tr("smart.spellCheck"),
                         isOn: state.binding(\.checkSpelling))
                     RevealGroup(isShown: state.settings.checkSpelling) {
                         SettingsDivider()
                         SettingsToggleLine(
-                            title: UIStrings.tr("smart.restore"), subtitle: UIStrings.tr("smart.restore.detail"),
+                            title: UIStrings.tr("smart.restore"),
                             isOn: state.binding(\.restoreIfWrongSpelling))
                     }
                 }
-                SettingsCard {
-                    SettingsToggleLine(
-                        title: UIStrings.tr("smart.english"), subtitle: UIStrings.tr("smart.english.detail"), beta: true,
-                        isOn: state.binding(\.restoreEnglish))
-                    RevealGroup(isShown: state.settings.restoreEnglish) {
-                        SettingsDivider()
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.englishUndo"), subtitle: UIStrings.tr("smart.englishUndo.detail"),
-                            isOn: state.binding(\.undoEnglishRestore))
-                        SettingsDivider()
-                        SettingsWordListLine(
-                            title: UIStrings.tr("smart.englishExtra"), subtitle: UIStrings.tr("smart.englishExtra.detail"),
-                            placeholder: "rust react", keyPath: \.englishWordsExtra)
-                        SettingsDivider()
-                        SettingsWordListLine(
-                            title: UIStrings.tr("smart.englishExcluded"), subtitle: UIStrings.tr("smart.englishExcluded.detail"),
-                            placeholder: "was", keyPath: \.englishWordsExcluded)
-                    }
-                }
-                SettingsToggleRow(
-                    title: UIStrings.tr("smart.perApp"), subtitle: UIStrings.tr("smart.perApp.detail"),
-                    isOn: state.binding(\.rememberAppMode))
-                SettingsToggleRow(
-                    title: UIStrings.tr("smart.escUndo"), subtitle: UIStrings.tr("smart.escUndo.detail"),
-                    isOn: state.binding(\.undoWord))
-            }
 
-            SettingsHeading(UIStrings.tr("smart.capitalize"))
-            SettingsGroup {
-                SettingsCard {
-                    SettingsToggleLine(
-                        title: UIStrings.tr("smart.autoCapitalize"), subtitle: UIStrings.tr("smart.caps_first.desc"),
-                        isOn: state.binding(\.upperCaseFirstChar))
-                    RevealGroup(isShown: state.settings.upperCaseFirstChar) {
-                        SettingsDivider()
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.capsPunct"), subtitle: UIStrings.tr("smart.capsPunct.detail"),
-                            isOn: state.binding(\.upperCaseAfterPunct))
-                        SettingsDivider()
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.capsEnter"), subtitle: UIStrings.tr("smart.capsEnter.detail"),
-                            isOn: state.binding(\.upperCaseAfterEnter))
-                        SettingsDivider()
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.capsFirst"), subtitle: UIStrings.tr("smart.capsFirst.detail"),
-                            isOn: state.binding(\.upperCaseFirstLetter))
-                    }
-                }
+                SettingsToggleRow(
+                    title: UIStrings.tr("smart.english"),
+                    beta: true,
+                    isOn: state.binding(\.restoreEnglish))
+
+                SettingsToggleRow(
+                    title: UIStrings.tr("smart.perApp"),
+                    isOn: state.binding(\.rememberAppMode))
+
+                SettingsToggleRow(
+                    title: UIStrings.tr("smart.escUndo"),
+                    isOn: state.binding(\.undoWord))
+
+                capitalizeCard(tokens: tokens)
             }
 
             SettingsAdvanced(pane: "typing") {
                 SettingsHeading(UIStrings.tr("typing.toneHeading"))
                 SettingsGroup {
                     SettingsChoiceRow(
-                        title: UIStrings.tr("typing.tonePlacement"), subtitle: UIStrings.tr("typing.tonePlacement.detail"),
-                        choices: Self.toneChoices, selection: state.binding(\.tonePlacement), hints: Self.toneHints)
+                        title: UIStrings.tr("typing.tonePlacement"),
+                        choices: Self.toneChoices,
+                        selection: state.binding(\.tonePlacement))
                     SettingsMenuRow(
-                        title: UIStrings.tr("typing.codeTable"), subtitle: UIStrings.tr("typing.codeTable.detail"),
-                        choices: Self.tableChoices, selection: state.binding(\.codeTable))
+                        title: UIStrings.tr("typing.codeTable"),
+                        choices: Self.tableChoices,
+                        selection: state.binding(\.codeTable))
                     SettingsToggleRow(
-                        title: UIStrings.tr("typing.freeTone"), subtitle: UIStrings.tr("typing.freeTone.detail"),
+                        title: UIStrings.tr("typing.freeTone"),
                         isOn: state.binding(\.freeMark))
+                    SettingsChoiceRow(
+                        title: UIStrings.tr("keys.tempOff"),
+                        choices: Self.tempOffChoices,
+                        selection: state.binding(\.tempOffKey))
                 }
 
                 SettingsHeading(UIStrings.tr("smart.quickTyping"))
                 SettingsGroup {
                     RevealGroup(isShown: state.settings.inputType != .vni) {
                         SettingsToggleRow(
-                            title: UIStrings.tr("smart.quickTelex"), subtitle: "cc→ch, gg→gi, kk→kh, nn→ng, qq→qu, pp→ph, tt→th",
+                            title: UIStrings.tr("smart.quickTelex"),
+                            subtitle: "cc→ch, gg→gi, kk→kh, nn→ng, qq→qu, pp→ph, tt→th",
                             isOn: state.binding(\.quickTelex))
                     }
                     SettingsToggleRow(
-                        title: UIStrings.tr("smart.quickStart"), subtitle: "f→ph, j→gi, w→qu",
+                        title: UIStrings.tr("smart.quickStart"),
+                        subtitle: "f→ph, j→gi, w→qu",
                         isOn: state.binding(\.quickStartConsonant))
                     SettingsToggleRow(
-                        title: UIStrings.tr("smart.quickEnd"), subtitle: "g→ng, h→nh, k→ch",
+                        title: UIStrings.tr("smart.quickEnd"),
+                        subtitle: "g→ng, h→nh, k→ch",
                         isOn: state.binding(\.quickEndConsonant))
                     SettingsCard {
                         SettingsToggleLine(
@@ -153,28 +144,103 @@ struct SettingsTypingTab: View {
                         }
                     }
                 }
+
+                SettingsHeading(UIStrings.tr("smart.english"))
+                SettingsGroup {
+                    SettingsCard {
+                        SettingsToggleLine(
+                            title: UIStrings.tr("smart.englishUndo"),
+                            isOn: state.binding(\.undoEnglishRestore))
+                        SettingsDivider()
+                        SettingsWordListLine(
+                            title: UIStrings.tr("smart.englishExtra"),
+                            subtitle: "",
+                            placeholder: "rust react",
+                            keyPath: \.englishWordsExtra)
+                        SettingsDivider()
+                        SettingsWordListLine(
+                            title: UIStrings.tr("smart.englishExcluded"),
+                            subtitle: "",
+                            placeholder: "was",
+                            keyPath: \.englishWordsExcluded)
+                    }
+                }
             }
         }
     }
 
-    /// Kiểu gõ: menu thả xuống (có nhiều lựa chọn) kèm gợi ý của lựa chọn đang dùng.
-    private var inputTypeRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                SettingsRowLabel(
-                    title: UIStrings.tr("typing.inputMethod"), subtitle: UIStrings.tr("typing.inputMethod.detail"))
-                Spacer(minLength: 12)
-                SettingsDropdown(choices: Self.inputChoices, selection: state.binding(\.inputType))
+    private func statusRow(tokens: Tokens) -> some View {
+        HStack(spacing: 12) {
+            LogoMark(letter: state.isEnglish ? "E" : "V", size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(state.isEnglish ? UIStrings.tr("hero.english") : UIStrings.tr("hero.vietnamese", inputLabel))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(tokens.fg)
+                    if state.settings.toggleHotkey != "none" {
+                        Text(HotkeyChord.label(state.settings.toggleHotkey))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(tokens.fgMuted)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(tokens.control, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
+                }
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(state.accessibilityTrusted ? tokens.success : tokens.warning)
+                        .frame(width: 7, height: 7)
+                    Text(state.accessibilityTrusted ? UIStrings.tr("typing.access.granted") : UIStrings.tr("typing.access.missing"))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(tokens.fgMuted)
+                    if !state.accessibilityTrusted {
+                        Button(UIStrings.tr("common.openSettings"), action: state.openAccessibilitySettings)
+                            .buttonStyle(PressButtonStyle())
+                            .pointerCursor()
+                    }
+                }
             }
-            if let key = Self.inputHints[state.settings.inputType] {
-                Text(UIStrings.tr(key))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 12)
+            Toggle("", isOn: vietnameseBinding)
+                .labelsHidden()
+                .toggleStyle(SettingsSwitchStyle(large: true))
+        }
+        .padding(14)
+        .settingsBlock()
+    }
+
+    private func capitalizeCard(tokens: Tokens) -> some View {
+        SettingsCard {
+            SettingsToggleLine(
+                title: UIStrings.tr("smart.autoCapitalize"),
+                isOn: state.binding(\.upperCaseFirstChar))
+            RevealGroup(isShown: state.settings.upperCaseFirstChar) {
+                SettingsDivider()
+                HStack(spacing: 6) {
+                    pillToggle(UIStrings.tr("smart.capsPunct"), isOn: state.binding(\.upperCaseAfterPunct), tokens: tokens)
+                    pillToggle(UIStrings.tr("smart.capsEnter"), isOn: state.binding(\.upperCaseAfterEnter), tokens: tokens)
+                    pillToggle(UIStrings.tr("smart.capsFirst"), isOn: state.binding(\.upperCaseFirstLetter), tokens: tokens)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .settingsBlock()
+    }
+
+    private func pillToggle(_ title: String, isOn: Binding<Bool>, tokens: Tokens) -> some View {
+        let active = isOn.wrappedValue
+        return Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(active ? tokens.primaryFg : tokens.fgMuted)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(active ? tokens.primary : tokens.control, in: Capsule())
+        }
+        .buttonStyle(PressButtonStyle(chrome: false))
+        .pointerCursor()
     }
 }

@@ -8,9 +8,9 @@ struct SettingsPage<Content: View>: View {
 
     var body: some View {
         // Lazy: blocks below the fold are built only when scrolled to, which keeps switching to long tabs cheap.
-        LazyVStack(alignment: .leading, spacing: 10) {
+        LazyVStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
             if let note {
                 Text(note)
                     .font(.system(size: 12))
@@ -50,17 +50,16 @@ private struct SettingsBlockStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         let tokens = Tokens(scheme)
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        // Màu chữ cố định theo token: trong kính, `.primary`/`.secondary` bị vibrancy làm xám và thiếu tương phản.
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let framed = content.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(tokens.fg, tokens.fgMuted)
         if appearance.material == .glass {
             framed
                 .background(tokens.lgCard, in: shape)
-                .liquidGlassEdge(cornerRadius: 12)
+                .liquidGlassEdge(cornerRadius: 10)
         } else {
             framed
                 .background(tokens.card, in: shape)
-                .overlay { shape.strokeBorder(tokens.cardBorder, lineWidth: 0.5) }
+                .overlay { shape.strokeBorder(tokens.cardBorder, lineWidth: 1) }
         }
     }
 }
@@ -79,8 +78,13 @@ struct SettingsCard<Content: View>: View {
 
 /// Hairline between rows that share one `SettingsCard`.
 struct SettingsDivider: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Divider().padding(.horizontal, 14)
+        Rectangle()
+            .fill(Tokens(scheme).separator)
+            .frame(height: 1)
+            .padding(.horizontal, 14)
     }
 }
 

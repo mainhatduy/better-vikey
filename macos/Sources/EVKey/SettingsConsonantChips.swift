@@ -6,8 +6,10 @@ struct SettingsConsonantChips: View {
     @ObservedObject private var state = AppState.shared
     @State private var draft = ""
     @State private var error: String?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let tokens = Tokens(scheme)
         VStack(alignment: .leading, spacing: 10) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(state.settings.customConsonants, id: \.self) { letter in
@@ -28,21 +30,18 @@ struct SettingsConsonantChips: View {
                 Button(action: add) {
                     Image(systemName: "plus")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(tokens.primaryFg)
                         .frame(width: 24, height: 24)
-                        .background(Color.blue, in: Circle())
+                        .background(tokens.primary, in: Circle())
                 }
-                    .pointerCursor()
+                .pointerCursor()
                 .buttonStyle(.plain)
             }
             if let error {
                 Text(error)
                     .font(.system(size: 12))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(tokens.danger)
             }
-            Text(UIStrings.tr("consonant.note"))
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
         }
         .padding(14)
     }

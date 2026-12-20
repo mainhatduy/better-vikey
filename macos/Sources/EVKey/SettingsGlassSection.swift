@@ -16,10 +16,6 @@ struct SettingsGlassSection: View {
                     SettingsSegmented(
                         choices: GlassAppearance.Theme.allCases.map { ChoiceOption(value: $0, label: $0.label) },
                         selection: $glass.theme)
-                    Text(UIStrings.tr("hint.local-theme.\(glass.theme.rawValue)"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(14)
                 .settingsBlock()
