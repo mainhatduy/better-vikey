@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.0.1
+
+### Tiếng Việt
+
+- Giao diện SwiftUI tối giản chuẩn macOS (4 tab, form nhóm gọn gàng, hỗ trợ giao diện Sáng/Tối theo hệ thống và Liquid Glass trên macOS 26+).
+- Sửa lỗi mất tiền tố trên thanh địa chỉ Chrome Omnibox (`cais` → `ái`) nhờ nhận diện focus qua Accessibility và thay thế Unicode bằng `Shift + Left`.
+- Gỡ bỏ AI Translate, Gemini API và Action Panel để đảm bảo gõ tiếng Việt ngoại tuyến 100%, vẫn tương thích ngược khi đọc `config.toml` cũ.
+- Chuyển đổi song ngữ Việt/Anh đầy đủ (mặc định tiếng Việt khi cài mới) trên Cài đặt, Menu Bar Popup và màn hình Chào mừng.
+- Tài liệu `README.md` (tiếng Việt mặc định) và `README.en.md` (tiếng Anh) nêu rõ các vấn đề khắc phục cùng nguồn tham khảo (`ngocnc/EVKey`, `tuyenvm/OpenKey`, Chromium Omnibox).
+
+### English
+
+- Native macOS SwiftUI minimalist interface (4 tabs, grouped forms, Light/Dark system theme, Liquid Glass on macOS 26+).
+- Chrome Omnibox prefix preservation fix (`cais` → `ái`) using Accessibility focus detection and `Shift + Left` Unicode replacement.
+- Removal of AI Translate, Gemini API, and Action Panel for 100% offline typing privacy with backward-compatible `config.toml` loading.
+- Full bilingual Vietnamese and English UI switching (Vietnamese default on fresh install) across Settings, Menu Bar Popup, and Welcome screen.
+- Bilingual `README.md` (Vietnamese default) and `README.en.md` (English) documenting key fixes and upstream references (`ngocnc/EVKey`, `tuyenvm/OpenKey`, Chromium Omnibox).
+
 ## v4.0.0
 
 ### Cài đặt
