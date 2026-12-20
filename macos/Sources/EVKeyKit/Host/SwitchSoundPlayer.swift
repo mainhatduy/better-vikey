@@ -66,8 +66,12 @@ public final class SwitchSoundPlayer {
     }
 
     public static func resourceURL(for cue: SwitchSoundCue) -> URL? {
-        let name = cue.resourceName
+        resourceURL(named: cue.resourceName)
+    }
+
+    public static func resourceURL(named name: String) -> URL? {
         let fm = FileManager.default
+        let bundleNames = ["EVKey_EVKeyKit.bundle", "EVKeyKit_EVKeyKit.bundle"]
 
         func findInBundle(_ bundle: Bundle?) -> URL? {
             guard let bundle else { return nil }
@@ -75,25 +79,37 @@ public final class SwitchSoundPlayer {
                 ?? bundle.url(forResource: name, withExtension: "wav")
         }
 
-        for bundleName in ["EVKey_EVKeyKit.bundle", "EVKeyKit_EVKeyKit.bundle"] {
-            if let resURL = Bundle.main.resourceURL?.appendingPathComponent(bundleName),
-               fm.fileExists(atPath: resURL.path),
-               let url = findInBundle(Bundle(url: resURL)) {
-                return url
-            }
+        func findInBundleURL(_ url: URL?) -> URL? {
+            guard let url, fm.fileExists(atPath: url.path) else { return nil }
+            return findInBundle(Bundle(url: url))
+        }
 
-            let mainBundleSide = Bundle.main.bundleURL.appendingPathComponent(bundleName)
-            if fm.fileExists(atPath: mainBundleSide.path),
-               let url = findInBundle(Bundle(url: mainBundleSide)) {
+        for bundleName in bundleNames {
+            if let url = findInBundleURL(Bundle.main.resourceURL?.appendingPathComponent(bundleName)) {
                 return url
             }
         }
 
-        if let url = findInBundle(Bundle.main) {
+        for bundleName in bundleNames {
+            if let url = findInBundleURL(Bundle.main.bundleURL.appendingPathComponent(bundleName)) {
+                return url
+            }
+        }
+
+        let classBundle = Bundle(for: SwitchSoundPlayer.self)
+        if let url = findInBundle(classBundle) {
             return url
         }
+        for bundleName in bundleNames {
+            if let url = findInBundleURL(classBundle.resourceURL?.appendingPathComponent(bundleName)) {
+                return url
+            }
+            if let url = findInBundleURL(classBundle.bundleURL.appendingPathComponent(bundleName)) {
+                return url
+            }
+        }
 
-        return findInBundle(Bundle.module)
+        return findInBundle(Bundle.main)
     }
 
     public func loadData(for cue: SwitchSoundCue) -> Data? {

@@ -243,10 +243,21 @@ pub unsafe extern "C" fn evkey_settings_save_json(dir_utf8: *const c_char, json_
         let err = |msg: String| into_c_string(msg);
         let Some(dir) = (unsafe { dir_arg(dir_utf8) }) else { return err("no settings directory".into()) };
         let Some(json) = (unsafe { str_arg(json_utf8) }) else { return err("invalid JSON argument".into()) };
-        let doc: SettingsDoc = match serde_json::from_str(json) {
+        let raw_json: serde_json::Value = match serde_json::from_str(json) {
+            Ok(v) => v,
+            Err(e) => return err(format!("settings JSON: {e}")),
+        };
+        let mut doc: SettingsDoc = match serde_json::from_value(raw_json.clone()) {
             Ok(d) => d,
             Err(e) => return err(format!("settings JSON: {e}")),
         };
+        let has_toggle_sound_mode = raw_json
+            .get("settings")
+            .and_then(|s| s.as_object())
+            .is_some_and(|s| s.contains_key("toggle_sound_mode"));
+        if !has_toggle_sound_mode && doc.settings.toggle_sound {
+            doc.settings.toggle_sound_mode = ToggleSoundMode::PerLanguage;
+        }
         if let Err(e) = parse_hotkey(&doc.settings.toggle_hotkey) {
             return err(format!("Phím tắt không hợp lệ: {e}"));
         }
@@ -385,6 +396,26 @@ mod tests {
             assert!(evkey_session_toggle_sound_on_app_switch(s));
             evkey_session_free(s);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_json_preserves_legacy_toggle_sound_when_mode_omitted() {
+        let dir = std::env::temp_dir().join(format!("evkey-ffi-legacy-sound-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let c_dir = CString::new(dir.to_str().unwrap()).unwrap();
+        let mut settings_val = serde_json::to_value(Settings { toggle_sound: true, ..Settings::default() }).unwrap();
+        settings_val.as_object_mut().unwrap().remove("toggle_sound_mode");
+        let payload = serde_json::json!({ "settings": settings_val, "macros": {} });
+        let c_json = CString::new(payload.to_string()).unwrap();
+        unsafe {
+            let err = evkey_settings_save_json(c_dir.as_ptr(), c_json.as_ptr());
+            assert!(err.is_null(), "save_json returned error");
+        }
+        let loaded = settings::load(&dir).unwrap();
+        assert_eq!(loaded.settings.toggle_sound_mode, ToggleSoundMode::PerLanguage);
+        assert!(loaded.settings.toggle_sound);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

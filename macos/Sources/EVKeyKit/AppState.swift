@@ -43,6 +43,7 @@ public final class AppState: ObservableObject {
     private let omnibox = ChromeOmniboxDetector()
     private let spotlight = SpotlightDetector()
     private var lastForegroundGeneration: UInt64 = 0
+    private var startupForegroundGeneration: UInt64 = 0
 
     private init() {
         UIStrings.language = settings.uiLanguage
@@ -68,14 +69,11 @@ public final class AppState: ObservableObject {
             secure: monitor,
             omnibox: omnibox,
             spotlight: spotlight,
-            onHotkeyToggle: {
+            onHotkeyToggle: { isEnglish in
                 Task { @MainActor in
                     let state = AppState.shared
-                    let previous = state.isEnglish
                     state.syncMode()
-                    if state.isEnglish != previous {
-                        state.playSwitchSound(isEnglish: state.isEnglish, isAutomaticAppSwitch: false)
-                    }
+                    state.playSwitchSound(isEnglish: isEnglish, isAutomaticAppSwitch: false)
                 }
             },
             onAccessibility: { trusted in Task { @MainActor in AppState.shared.setTrusted(trusted) } }
@@ -84,7 +82,7 @@ public final class AppState: ObservableObject {
             Task { @MainActor in
                 let state = AppState.shared
                 guard generation >= state.lastForegroundGeneration else { return }
-                let isInitial = state.lastForegroundGeneration == 0
+                let isInitial = generation <= state.startupForegroundGeneration
                 state.lastForegroundGeneration = generation
                 state.lastApp = app
                 let previous = state.isEnglish
@@ -96,6 +94,7 @@ public final class AppState: ObservableObject {
             }
         }
         foreground.start(omnibox: omnibox, spotlight: spotlight)
+        startupForegroundGeneration = spotlight.currentGeneration
 
         tapHost = host
         host.start()

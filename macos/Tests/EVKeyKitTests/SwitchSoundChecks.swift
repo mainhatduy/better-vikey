@@ -63,6 +63,9 @@ func runSwitchSoundChecks() {
         check(SwitchSoundPlayer.cue(forMode: .perLanguage, isEnglish: false, isAutomaticAppSwitch: true, soundOnAppSwitch: true) == .vietnamese, ".perLanguage auto VI with app switch on -> .vietnamese")
         check(SwitchSoundPlayer.cue(forMode: .perLanguage, isEnglish: true, isAutomaticAppSwitch: true, soundOnAppSwitch: true) == .english, ".perLanguage auto EN with app switch on -> .english")
 
+        // Missing resource lookup returns nil without trapping.
+        check(SwitchSoundPlayer.resourceURL(named: "missing-switch-cue") == nil, "missing-switch-cue returns nil")
+
         // Resource loading and WAV validity check.
         let player = SwitchSoundPlayer()
         for cue in SwitchSoundCue.allCases {
