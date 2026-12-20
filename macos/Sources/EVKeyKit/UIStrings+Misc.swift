@@ -44,11 +44,9 @@ extension UIStrings {
 
         // Backup
         "backup.heading": ("Sao lưu", "Backup"),
-        "backup.exportTitle": ("Xuất cấu hình", "Export config"),
-        "backup.exportButton": ("Xuất", "Export"),
+        "backup.exportButton": ("Xuất…", "Export…"),
         "backup.exportDone": ("Đã lưu %@", "Saved %@"),
-        "backup.importTitle": ("Nhập cấu hình", "Import config"),
-        "backup.importButton": ("Chọn file…", "Choose file…"),
+        "backup.importButton": ("Nhập…", "Import…"),
         "backup.importConfirm": (
             "Thay toàn bộ cài đặt và gõ tắt?", "Replace all settings and macros?"),
         "backup.importDone": ("Đã nhập cấu hình", "Config imported"),

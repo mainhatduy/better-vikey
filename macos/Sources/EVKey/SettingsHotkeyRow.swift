@@ -157,6 +157,7 @@ struct SettingsHotkeyRow: View {
     }
 
     private func clear() {
+        stopRecording()
         message = nil
         chord = "none"
     }

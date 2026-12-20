@@ -16,7 +16,8 @@ struct SettingsConsonantChips: View {
             }
 
             HStack(spacing: Space.sm) {
-                TextField(UIStrings.tr("consonant.placeholder"), text: $draft)
+                TextField("", text: $draft, prompt: Text(UIStrings.tr("consonant.placeholder")))
+                    .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 72)
                     .onSubmit(add)

@@ -18,11 +18,6 @@ struct SettingsView: View {
                 detail
             }
             .navigationTitle(navigation.tab.title)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    SettingsPinButton()
-                }
-            }
         }
         .frame(minWidth: 640, minHeight: 460)
         .overlay {

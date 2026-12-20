@@ -28,11 +28,13 @@ struct SettingsMacroTab: View {
             Section {
                 ForEach($rows) { $row in
                     HStack(spacing: Space.sm) {
-                        TextField(UIStrings.tr("macro.key"), text: $row.key)
+                        TextField("", text: $row.key, prompt: Text(UIStrings.tr("macro.key")))
+                            .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .overlay(invalidOutline(row, empty: isBlank(row.key)))
                             .frame(width: 140)
-                        TextField(UIStrings.tr("macro.value"), text: $row.value)
+                        TextField("", text: $row.value, prompt: Text(UIStrings.tr("macro.value")))
+                            .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .overlay(invalidOutline(row, empty: isBlank(row.value)))
                         Button {
@@ -80,6 +82,7 @@ struct SettingsMacroTab: View {
             } footer: {
                 Text("{date}  {time}  {clipboard}  {cursor}")
                     .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

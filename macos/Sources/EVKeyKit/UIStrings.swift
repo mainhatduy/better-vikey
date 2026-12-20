@@ -22,7 +22,6 @@ public enum UIStrings {
         "common.openSettings": ("Mở cài đặt", "Open settings"),
 
         // Window and tabs
-        "window.title": ("Better-ViKey", "Better-ViKey"),
         "tab.typing": ("Gõ tiếng Việt", "Typing"),
         "tab.macro": ("Gõ tắt", "Macros"),
         "tab.apps": ("Ứng dụng", "Apps"),
@@ -57,12 +56,11 @@ public enum UIStrings {
         // Smart typing & capitalization
         "smart.heading": ("Gõ thông minh", "Smart typing"),
         "smart.spellCheck": ("Kiểm tra chính tả", "Spell check"),
-        "smart.restore": ("Giữ từ sai chính tả", "Restore invalid words"),
+        "smart.restore": ("Khôi phục từ không phải tiếng Việt", "Restore non-Vietnamese words"),
         "smart.english": ("Khôi phục từ tiếng Anh", "Restore English words"),
         "smart.englishUndo": ("Backspace hoàn tác khôi phục", "Backspace undoes restore"),
         "smart.englishExtra": ("Từ bổ sung", "Extra words"),
         "smart.englishExcluded": ("Bỏ qua", "Never restore"),
-        "smart.quickTyping": ("Gõ nhanh", "Quick typing"),
         "smart.quickTelex": ("Telex nhanh", "Quick Telex"),
         "smart.quickStart": ("Phụ âm đầu", "Initial consonants"),
         "smart.quickEnd": ("Phụ âm cuối", "Final consonants"),

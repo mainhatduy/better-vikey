@@ -9,16 +9,24 @@ final class SettingsNavigation: ObservableObject {
 
 /// Owns the Settings window. Created once and reused; closing only hides it.
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSToolbarDelegate {
     static let shared = SettingsWindowController()
+
+    nonisolated private static let pinItemID = NSToolbarItem.Identifier("SettingsPinItem")
 
     private let navigation = SettingsNavigation()
     private let window: NSWindow
+    private var pinItem: NSToolbarItem?
 
-    private init() {
+    private override init() {
         let hosting = NSHostingController(rootView: SettingsView(navigation: navigation))
         window = NSWindow(contentViewController: hosting)
+        super.init()
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        let toolbar = NSToolbar(identifier: "SettingsToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
         window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 680, height: 520))
         window.contentMinSize = NSSize(width: 640, height: 460)
@@ -31,6 +39,7 @@ final class SettingsWindowController {
     func show(tab: SettingsTab?) {
         if let tab { navigation.tab = tab }
         window.title = navigation.tab.title
+        refreshPinItem()
         NSApp.activate(ignoringOtherApps: true)
         let opening = !window.isVisible
         if opening { window.alphaValue = 0 }
@@ -51,5 +60,46 @@ final class SettingsWindowController {
     /// Keeps the window above other windows, or returns it to the normal level. Not persisted.
     func setPinned(_ pinned: Bool) {
         window.level = pinned ? .floating : .normal
+        refreshPinItem()
+    }
+
+    @objc private func togglePin() {
+        setPinned(!isPinned)
+    }
+
+    private func refreshPinItem() {
+        guard let item = pinItem else { return }
+        let pinned = isPinned
+        let symbol = pinned ? "pin.fill" : "pin"
+        let tip = pinned ? UIStrings.tr("pin.unpin") : UIStrings.tr("pin.pin")
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
+        item.toolTip = tip
+        item.label = tip
+    }
+
+    // MARK: - NSToolbarDelegate
+
+    nonisolated func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.pinItemID]
+    }
+
+    nonisolated func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.pinItemID]
+    }
+
+    nonisolated func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
+        guard itemIdentifier == Self.pinItemID else { return nil }
+        return MainActor.assumeIsolated {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.target = self
+            item.action = #selector(togglePin)
+            self.pinItem = item
+            self.refreshPinItem()
+            return item
+        }
     }
 }

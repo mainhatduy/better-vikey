@@ -23,6 +23,8 @@ struct SettingsAppsTab: View {
                 Text(UIStrings.tr("apps.excludedHeading"))
             } footer: {
                 Text(UIStrings.tr("apps.excludedFooter"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -43,6 +45,7 @@ struct SettingsAppsTab: View {
                             Button(app.name) { add(app.bundleID) }
                         }
                     }
+                    .menuStyle(.button)
                     .fixedSize()
 
                     Button(UIStrings.tr("apps.addRecent"), action: addLastApp)

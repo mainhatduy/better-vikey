@@ -12,7 +12,8 @@ struct SettingsWordListLine: View {
 
     var body: some View {
         LabeledContent(title) {
-            TextField(placeholder, text: $text)
+            TextField("", text: $text, prompt: Text(placeholder))
+                .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 260)
                 .focused($focused)

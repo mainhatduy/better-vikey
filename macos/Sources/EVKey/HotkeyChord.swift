@@ -1,8 +1,8 @@
 import AppKit
 import EVKeyKit
 
-/// Phần của phím tắt mà `TranslateHotkey` chưa có: tổ hợp chỉ có phím bổ trợ, đếm, so sánh trùng.
-/// Tổ hợp có phím thường do `TranslateHotkey.capture` tạo; nhãn hiển thị do `TranslateHotkey.labels`.
+/// Phần của phím tắt mà `HotkeyCapture` chưa có: tổ hợp chỉ có phím bổ trợ, đếm, so sánh trùng.
+/// Tổ hợp có phím thường do `HotkeyCapture.capture` tạo; nhãn hiển thị do `HotkeyCapture.labels`.
 enum HotkeyChord {
     static let modifierMask: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
 

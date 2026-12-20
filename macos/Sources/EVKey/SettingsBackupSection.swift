@@ -14,7 +14,7 @@ struct SettingsBackupSection: View {
     var body: some View {
         LabeledContent(UIStrings.misc("backup.heading")) {
             HStack(spacing: Space.sm) {
-                Button(UIStrings.misc("backup.exportButton") + "…", action: export)
+                Button(UIStrings.misc("backup.exportButton"), action: export)
                 Button(UIStrings.misc("backup.importButton"), action: importConfig)
             }
         }

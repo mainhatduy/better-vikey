@@ -13,6 +13,7 @@ struct SettingsMacroImportButton: View {
             Button(UIStrings.misc("macroImport.title")) { pick(replace: false) }
             Button(UIStrings.misc("macroImport.replace")) { pick(replace: true) }
         }
+        .menuStyle(.button)
         .fixedSize()
         .pointerCursor()
     }

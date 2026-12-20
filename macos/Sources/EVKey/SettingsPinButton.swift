@@ -15,5 +15,6 @@ struct SettingsPinButton: View {
         }
         .accessibilityLabel(pinned ? UIStrings.tr("pin.unpin") : UIStrings.tr("pin.pin"))
         .help(pinned ? UIStrings.tr("pin.unpin") : UIStrings.tr("pin.pin"))
+        .onAppear { pinned = SettingsWindowController.shared.isPinned }
     }
 }
