@@ -152,6 +152,7 @@ try? FileManager.default.removeItem(atPath: langDir)
 runMiscChecks()
 runOmniboxChecks()
 runSpotlightChecks()
+runSwitchSoundChecks()
 
 if failures > 0 {
     print("\(failures) check(s) failed")

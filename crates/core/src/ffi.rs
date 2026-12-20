@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use evkey_engine::convert;
 use evkey_engine::hotkey::parse_hotkey;
-use evkey_engine::settings::{self, Loaded, Settings};
+use evkey_engine::settings::{self, Loaded, Settings, ToggleSoundMode};
 use serde::{Deserialize, Serialize};
 
 use crate::session::{KeyInput, Mods, Resend, Session};
@@ -187,6 +187,25 @@ pub unsafe extern "C" fn evkey_session_toggle(session: *mut Session) {
     })
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn evkey_session_toggle_sound_mode(session: *mut Session) -> u8 {
+    guard(0, || {
+        unsafe { session.as_ref() }
+            .map(|s| ToggleSoundMode::from_u8(s.settings().toggle_sound_mode as u8) as u8)
+            .unwrap_or(0)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn evkey_session_toggle_sound_on_app_switch(session: *mut Session) -> bool {
+    guard(false, || unsafe { session.as_ref() }.is_some_and(|s| s.settings().toggle_sound_on_app_switch))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn evkey_toggle_sound_mode_clamp(mode: u8) -> u8 {
+    ToggleSoundMode::from_u8(mode) as u8
+}
+
 /// `%APPDATA%\EVKey` or `~/Library/Application Support/EVKey`; `NULL` if unknown. Free with `evkey_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn evkey_default_dir() -> *mut c_char {
@@ -340,6 +359,32 @@ mod tests {
             assert!(header.contains(&format!("{name}(")), "header is missing {name}");
             exported += 1;
         }
-        assert_eq!(exported, 15, "update the header test when adding or removing exports");
+        assert_eq!(exported, 18, "update the header test when adding or removing exports");
+    }
+
+    #[test]
+    fn toggle_sound_ffi_clamps_and_reads_session() {
+        assert_eq!(evkey_toggle_sound_mode_clamp(0), 0);
+        assert_eq!(evkey_toggle_sound_mode_clamp(1), 1);
+        assert_eq!(evkey_toggle_sound_mode_clamp(2), 2);
+        assert_eq!(evkey_toggle_sound_mode_clamp(3), 0);
+        assert_eq!(evkey_toggle_sound_mode_clamp(255), 0);
+
+        let dir = std::env::temp_dir().join(format!("evkey-ffi-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            "toggle_sound_mode = \"single\"\ntoggle_sound_on_app_switch = true\n",
+        )
+        .unwrap();
+        let c = CString::new(dir.to_str().unwrap()).unwrap();
+        unsafe {
+            let s = evkey_session_new(c.as_ptr());
+            assert!(!s.is_null());
+            assert_eq!(evkey_session_toggle_sound_mode(s), 1);
+            assert!(evkey_session_toggle_sound_on_app_switch(s));
+            evkey_session_free(s);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

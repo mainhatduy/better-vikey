@@ -33,6 +33,28 @@ public enum UILanguage: String, Codable, Equatable, CaseIterable {
     case en
 }
 
+public enum ToggleSoundMode: String, Codable, Equatable, CaseIterable {
+    case off
+    case single
+    case perLanguage = "per_language"
+
+    public var rawUInt8: UInt8 {
+        switch self {
+        case .off: return 0
+        case .single: return 1
+        case .perLanguage: return 2
+        }
+    }
+
+    public init(clamping value: UInt8) {
+        switch value {
+        case 1: self = .single
+        case 2: self = .perLanguage
+        default: self = .off
+        }
+    }
+}
+
 public struct EVSettings: Codable, Equatable {
     public var inputType: InputKind
     public var tonePlacement: TonePlacement
@@ -63,6 +85,10 @@ public struct EVSettings: Codable, Equatable {
     public var rememberAppMode: Bool
     /// Plays a short sound on user-initiated V/E switches.
     public var toggleSound: Bool
+    /// Sound mode on V/E switch (`off`, `single`, `per_language`).
+    public var toggleSoundMode: ToggleSoundMode
+    /// Play switch sound on automatic per-app and Spotlight mode switches.
+    public var toggleSoundOnAppSwitch: Bool
     /// Letters a-z accepted as syllable starts while `allowConsonantZfwj` is on (engine `custom_consonants`).
     public var customConsonants: [String]
     /// Windows executable names. Not edited on macOS, but kept so a save does not drop them.
@@ -111,6 +137,8 @@ public struct EVSettings: Codable, Equatable {
         case undoWord = "undo_word"
         case rememberAppMode = "remember_app_mode"
         case toggleSound = "toggle_sound"
+        case toggleSoundMode = "toggle_sound_mode"
+        case toggleSoundOnAppSwitch = "toggle_sound_on_app_switch"
         case customConsonants = "custom_consonants"
         case excludedApps = "excluded_apps"
         case excludedAppsMacos = "excluded_apps_macos"

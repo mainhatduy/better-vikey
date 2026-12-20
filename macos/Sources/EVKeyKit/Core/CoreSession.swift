@@ -95,6 +95,14 @@ public final class CoreSession {
         locked { evkey_session_toggle(handle) }
     }
 
+    var toggleSoundMode: ToggleSoundMode {
+        locked { ToggleSoundMode(clamping: evkey_session_toggle_sound_mode(handle)) }
+    }
+
+    var toggleSoundOnAppSwitch: Bool {
+        locked { evkey_session_toggle_sound_on_app_switch(handle) }
+    }
+
     private func locked<T>(_ body: () -> T) -> T {
         lock.lock()
         defer { lock.unlock() }

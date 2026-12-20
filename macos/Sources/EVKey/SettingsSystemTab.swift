@@ -32,7 +32,40 @@ struct SettingsSystemTab: View {
                     )
                 )
 
-                Toggle(UIStrings.tr("system.speakOnSwitch"), isOn: state.binding(\.toggleSound))
+                Picker(UIStrings.tr("system.speakOnSwitch"), selection: state.binding(\.toggleSoundMode)) {
+                    Text(UIStrings.tr("system.soundMode.off")).tag(ToggleSoundMode.off)
+                    Text(UIStrings.tr("system.soundMode.single")).tag(ToggleSoundMode.single)
+                    Text(UIStrings.tr("system.soundMode.perLanguage")).tag(ToggleSoundMode.perLanguage)
+                }
+
+                if state.settings.toggleSoundMode == .single {
+                    HStack {
+                        Spacer()
+                        Button(UIStrings.tr("system.soundPreview.shared")) {
+                            state.previewSwitchSound(.shared)
+                        }
+                        .controlSize(.small)
+                    }
+                } else if state.settings.toggleSoundMode == .perLanguage {
+                    HStack(spacing: Space.sm) {
+                        Spacer()
+                        Button(UIStrings.tr("system.soundPreview.vi")) {
+                            state.previewSwitchSound(.vietnamese)
+                        }
+                        .controlSize(.small)
+                        Button(UIStrings.tr("system.soundPreview.en")) {
+                            state.previewSwitchSound(.english)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
+                if state.settings.toggleSoundMode != .off {
+                    Toggle(
+                        UIStrings.tr("system.soundOnAppSwitch"),
+                        isOn: state.binding(\.toggleSoundOnAppSwitch)
+                    )
+                }
             }
 
             Section {

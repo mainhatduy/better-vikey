@@ -57,6 +57,27 @@ pub enum UiLanguage {
     En,
 }
 
+/// Notification sound mode on Vietnamese / English switch.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum ToggleSoundMode {
+    #[default]
+    Off = 0,
+    Single = 1,
+    PerLanguage = 2,
+}
+
+impl ToggleSoundMode {
+    pub fn from_u8(value: u8) -> Self {
+        match value {
+            1 => Self::Single,
+            2 => Self::PerLanguage,
+            _ => Self::Off,
+        }
+    }
+}
+
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
@@ -122,7 +143,12 @@ pub struct Settings {
     /// Remember the V/E mode per app (`app_modes.toml`) and restore it when the app is focused again.
     pub remember_app_mode: bool,
     /// Play a short sound on a user-initiated V/E switch, not on automatic per-app restores.
+    /// Kept for backward compatibility with older `config.toml` files; synced with `toggle_sound_mode != Off` on save.
     pub toggle_sound: bool,
+    /// Sound mode on V/E switch: `off`, `single`, or `per_language`.
+    pub toggle_sound_mode: ToggleSoundMode,
+    /// Play the switch sound on automatic per-app and Spotlight mode switches.
+    pub toggle_sound_on_app_switch: bool,
     /// Esc while a word is composing restores its raw keys and leaves the rest of the word unconverted.
     pub undo_word: bool,
     /// Display language of the settings window, popup, tray menu, banner and alerts.
@@ -187,6 +213,8 @@ impl Default for Settings {
             banner_text_end: String::new(),
             remember_app_mode: true,
             toggle_sound: false,
+            toggle_sound_mode: ToggleSoundMode::Off,
+            toggle_sound_on_app_switch: false,
             undo_word: true,
             ui_language: UiLanguage::Vi,
             auto_check_updates: true,
@@ -313,6 +341,10 @@ pub fn load(dir: &Path) -> Result<Loaded, String> {
     let cfg = dir.join("config.toml");
     if let Some(text) = read_optional(&cfg)? {
         loaded.settings = toml::from_str(&text).map_err(|e| format!("{}: {e}", cfg.display()))?;
+        let raw: toml::Table = toml::from_str(&text).map_err(|e| format!("{}: {e}", cfg.display()))?;
+        if !raw.contains_key("toggle_sound_mode") && loaded.settings.toggle_sound {
+            loaded.settings.toggle_sound_mode = ToggleSoundMode::PerLanguage;
+        }
         crate::hotkey::parse_hotkey(&loaded.settings.toggle_hotkey)
             .map_err(|e| format!("{}: toggle_hotkey: {e}", cfg.display()))?;
         loaded.settings.validate().map_err(|e| format!("{}: {e}", cfg.display()))?;
@@ -340,7 +372,9 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
 pub fn save(dir: &Path, loaded: &Loaded) -> Result<(), String> {
     loaded.settings.validate()?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let cfg = toml::to_string_pretty(&loaded.settings).map_err(|e| e.to_string())?;
+    let mut settings = loaded.settings.clone();
+    settings.toggle_sound = settings.toggle_sound_mode != ToggleSoundMode::Off;
+    let cfg = toml::to_string_pretty(&settings).map_err(|e| e.to_string())?;
     write_atomic(&dir.join("config.toml"), &cfg)?;
     let mac = toml::to_string_pretty(&loaded.macros).map_err(|e| e.to_string())?;
     write_atomic(&dir.join("macros.toml"), &mac)
@@ -392,5 +426,67 @@ mod tests {
         assert!(s.validate().is_ok());
         s.banner_text_end = "pink".into();
         assert!(s.validate().is_err());
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("evkey-settings-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn toggle_sound_defaults() {
+        let s = Settings::default();
+        assert_eq!(s.toggle_sound_mode, ToggleSoundMode::Off);
+        assert!(!s.toggle_sound);
+        assert!(!s.toggle_sound_on_app_switch);
+    }
+
+    #[test]
+    fn toggle_sound_toml_round_trip() {
+        for (mode, expected_legacy) in [
+            (ToggleSoundMode::Off, false),
+            (ToggleSoundMode::Single, true),
+            (ToggleSoundMode::PerLanguage, true),
+        ] {
+            for on_app_switch in [false, true] {
+                let dir = temp_dir(&format!("rt-{mode:?}-{on_app_switch}"));
+                let loaded = Loaded {
+                    settings: Settings {
+                        toggle_sound_mode: mode,
+                        toggle_sound_on_app_switch: on_app_switch,
+                        ..Settings::default()
+                    },
+                    macros: BTreeMap::new(),
+                };
+                save(&dir, &loaded).unwrap();
+                let reloaded = load(&dir).unwrap();
+                assert_eq!(reloaded.settings.toggle_sound_mode, mode);
+                assert_eq!(reloaded.settings.toggle_sound, expected_legacy);
+                assert_eq!(reloaded.settings.toggle_sound_on_app_switch, on_app_switch);
+                let _ = std::fs::remove_dir_all(&dir);
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_toggle_sound_loads_per_language_when_mode_omitted() {
+        let dir = temp_dir("legacy-true");
+        std::fs::write(dir.join("config.toml"), "toggle_sound = true\n").unwrap();
+        let loaded = load(&dir).unwrap();
+        assert_eq!(loaded.settings.toggle_sound_mode, ToggleSoundMode::PerLanguage);
+        assert!(loaded.settings.toggle_sound);
+        assert!(!loaded.settings.toggle_sound_on_app_switch);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn explicit_toggle_sound_mode_overrides_legacy_toggle_sound() {
+        let dir = temp_dir("explicit-off");
+        std::fs::write(dir.join("config.toml"), "toggle_sound = true\ntoggle_sound_mode = \"off\"\n").unwrap();
+        let loaded = load(&dir).unwrap();
+        assert_eq!(loaded.settings.toggle_sound_mode, ToggleSoundMode::Off);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
