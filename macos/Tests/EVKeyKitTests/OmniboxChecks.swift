@@ -120,7 +120,6 @@ func runOmniboxChecks() {
     session.setForeground(Detector.chromeID)
     check(SettingsStore.defaultDirectory.hasSuffix("/Application Support/Better-ViKey"), "isolated settings")
     check(LaunchAgent.label == "com.mainhatduy.bettervikey", "isolated login item")
-    check(GeminiKeychain.service == LaunchAgent.label + "/gemini", "isolated keychain identity")
     session.setSecure(true)
     let secureBox = Omnibox()
     secureBox.type("cais", session: session, strategy: .chromeOmnibox)

@@ -6,7 +6,7 @@ import Foundation
 enum ConfigBackup {
     static let formatVersion = 1
 
-    /// Settings and macros as one TOML document. Holds no secrets: the Gemini key is not part of the config files.
+    /// Settings and macros as one TOML document. Holds no secrets.
     static func export(directory: String) throws -> String {
         let doc = try load(directory: directory)
         return TomlCodec.encode([

@@ -3,7 +3,7 @@ import Foundation
 
 /// Sidebar sections of Settings, in sidebar order.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case typing, macro, apps, translate, system
+    case typing, macro, apps, system
 
     var id: String { rawValue }
 
@@ -18,8 +18,16 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .typing: UIStrings.tr("tab.typing")
         case .macro: UIStrings.tr("tab.macro")
         case .apps: UIStrings.tr("tab.apps")
-        case .translate: UIStrings.tr("tab.translate")
         case .system: UIStrings.tr("tab.system")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .typing: "keyboard"
+        case .macro: "text.badge.plus"
+        case .apps: "app.dashed"
+        case .system: "gearshape"
         }
     }
 }

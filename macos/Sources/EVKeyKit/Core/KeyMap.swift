@@ -23,7 +23,7 @@ enum KeyMap {
         36: 0x0D, 48: 0x09, 49: 0x20, 51: 0x08, 53: 0x1B, 117: 0x2E,
         // Navigation.
         115: 0x24, 116: 0x21, 119: 0x23, 121: 0x22, 123: 0x25, 124: 0x27, 125: 0x28, 126: 0x26,
-        // Function keys F1-F12 (VK_F1..VK_F12), bound by the translate hotkey.
+        // Function keys F1-F12 (VK_F1..VK_F12), available for hotkey capture.
         122: 0x70, 120: 0x71, 99: 0x72, 118: 0x73, 96: 0x74, 97: 0x75, 98: 0x76, 100: 0x77, 101: 0x78, 109: 0x79, 103: 0x7A, 111: 0x7B,
     ]
 

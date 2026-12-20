@@ -34,8 +34,6 @@ pub struct Session {
     stamp: Option<[Option<SystemTime>; 2]>,
     last_check: Option<Instant>,
     hotkey: Option<Hotkey>,
-    translate_hotkey: Option<Hotkey>,
-    action_hotkey: Option<Hotkey>,
     /// Modifier groups currently held, from the host's modifier state.
     held: Groups,
     /// Modifier-only chord (`ctrl+shift`): armed while exactly its modifiers are held and nothing else was pressed.
@@ -69,8 +67,6 @@ impl Session {
             stamp: None,
             last_check: None,
             hotkey: None,
-            translate_hotkey: None,
-            action_hotkey: None,
             held: [false; 4],
             chord_armed: false,
             tap_armed: false,
@@ -164,16 +160,6 @@ impl Session {
         self.held = mods.groups();
         self.reload(false);
 
-        if let Some(hk) = self.translate_hotkey {
-            if hk.vk == Some(vk) && self.held == wanted(&hk) {
-                return Reaction { swallow: true, translate_requested: true, dummy_key: hk.alt, ..Reaction::default() };
-            }
-        }
-        if let Some(hk) = self.action_hotkey {
-            if hk.vk == Some(vk) && self.held == wanted(&hk) {
-                return Reaction { swallow: true, actions_requested: true, dummy_key: hk.alt, ..Reaction::default() };
-            }
-        }
         if let Some(hk) = self.hotkey {
             if hk.vk == Some(vk) && self.held == wanted(&hk) {
                 self.toggle();
@@ -349,29 +335,13 @@ mod tests {
     }
 
     #[test]
-    fn translate_hotkey_is_swallowed_without_toggling_the_mode() {
-        let dir = dir_with("translate", Settings { translate_hotkey: "ctrl+alt+t".into(), ..Settings::default() });
-        let mut s = Session::new(Some(dir.clone()));
-        let t = 0x54;
-        let r = s.on_key(key(t, true, mods(true, true, false)));
-        assert!(r.swallow && r.translate_requested && !r.hotkey_toggled && r.dummy_key);
+    fn legacy_translate_and_action_hotkeys_pass_through_without_swallowing() {
+        let mut s = Session::new(None);
+        for vk in [0x54u16, 0x41u16] {
+            let r = s.on_key(key(vk, true, mods(true, true, false)));
+            assert!(!r.swallow && !r.hotkey_toggled && r.edit.is_none(), "vk={vk:#x} should pass through");
+        }
         assert!(!s.is_english());
-        // The same key without the full chord is plain typing.
-        assert!(!s.on_key(key(t, true, mods(true, false, false))).translate_requested);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn action_hotkey_is_swallowed_without_toggling_the_mode() {
-        let dir = dir_with("actions", Settings { action_hotkey: "ctrl+alt+a".into(), ..Settings::default() });
-        let mut s = Session::new(Some(dir.clone()));
-        let a = 0x41;
-        let r = s.on_key(key(a, true, mods(true, true, false)));
-        assert!(r.swallow && r.actions_requested && !r.translate_requested && !r.hotkey_toggled && r.dummy_key);
-        assert!(!s.is_english());
-        // The same key without the full chord is plain typing.
-        assert!(!s.on_key(key(a, true, mods(true, false, false))).actions_requested);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -2,96 +2,111 @@ import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// Excluded apps tab: clean app list with name, muted monospace bundle ID, and delete button.
+/// Excluded apps tab: native grouped Form with real app icons, bundle IDs, and add controls.
 struct SettingsAppsTab: View {
     @ObservedObject private var state = AppState.shared
     @State private var manualBundleID = ""
     @State private var notice: String?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tokens = Tokens(scheme)
-        SettingsPage(title: UIStrings.tr("tab.apps")) {
-            SettingsGroup {
-                if !state.settings.excludedAppsMacos.isEmpty {
-                    SettingsCard {
-                        ForEach(Array(state.settings.excludedAppsMacos.enumerated()), id: \.element) { index, bundleID in
-                            if index > 0 { SettingsDivider() }
-                            appRow(bundleID: bundleID, tokens: tokens)
-                        }
+        Form {
+            Section {
+                if state.settings.excludedAppsMacos.isEmpty {
+                    Text(UIStrings.tr("apps.excludedEmpty"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(state.settings.excludedAppsMacos, id: \.self) { bundleID in
+                        appRow(bundleID: bundleID)
                     }
                 }
-
-                SettingsCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            TextField("com.apple.Safari", text: $manualBundleID)
-                                .font(.system(size: 12, design: .monospaced))
-                                .textFieldStyle(.roundedBorder)
-                                .onSubmit(addManual)
-                            Button(UIStrings.tr("apps.add"), action: addManual)
-                                .buttonStyle(PressButtonStyle())
-                                .disabled(manualBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                        HStack(spacing: 10) {
-                            Menu(UIStrings.tr("apps.addRunning")) {
-                                ForEach(state.runningApps()) { app in
-                                    Button(app.name) { add(app.bundleID) }
-                                }
-                            }
-                            .fixedSize()
-                            Button(UIStrings.tr("apps.addRecent"), action: addLastApp)
-                                .buttonStyle(PressButtonStyle())
-                            Spacer()
-                        }
-                    }
-                    .padding(12)
-                }
+            } header: {
+                Text(UIStrings.tr("apps.excludedHeading"))
+            } footer: {
+                Text(UIStrings.tr("apps.excludedFooter"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if let notice {
-                Text(notice)
-                    .font(.system(size: 12))
-                    .foregroundStyle(tokens.fgMuted)
+            Section(UIStrings.tr("apps.addHeading")) {
+                HStack(spacing: Space.sm) {
+                    TextField("", text: $manualBundleID, prompt: Text("com.apple.Safari"))
+                        .labelsHidden()
+                        .font(.system(.body, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(addManual)
+                    Button(UIStrings.tr("apps.add"), action: addManual)
+                        .disabled(manualBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                HStack(spacing: Space.sm) {
+                    Menu(UIStrings.tr("apps.addRunning")) {
+                        ForEach(state.runningApps()) { app in
+                            Button(app.name) { add(app.bundleID) }
+                        }
+                    }
+                    .menuStyle(.button)
+                    .fixedSize()
+
+                    Button(UIStrings.tr("apps.addRecent"), action: addLastApp)
+                }
+
+                if let notice {
+                    Text(notice)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
+        .formStyle(.grouped)
     }
 
-    private func appRow(bundleID: String, tokens: Tokens) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(appName(for: bundleID))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(tokens.fg)
-                Text(bundleID)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(tokens.fgMuted)
+    private func appRow(bundleID: String) -> some View {
+        let info = appInfo(for: bundleID)
+        return HStack(spacing: Space.md) {
+            if let icon = info.icon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 24, height: 24)
+            } else {
+                Image(systemName: "app.dashed")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
             }
-            Spacer(minLength: 8)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(info.name)
+                    .font(.body)
+                Text(bundleID)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: Space.sm)
+
             Button {
                 remove(bundleID)
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(tokens.fgMuted)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
+                Image(systemName: "minus.circle")
+                    .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .pointerCursor()
+            .help(UIStrings.tr("macro.delete"))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
-    private func appName(for bundleID: String) -> String {
-        if let running = state.runningApps().first(where: { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }) {
-            return running.name
-        }
+    private func appInfo(for bundleID: String) -> (name: String, icon: NSImage?) {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return FileManager.default.displayName(atPath: url.path)
+            let name = FileManager.default.displayName(atPath: url.path)
+            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            return (name, icon)
         }
-        return bundleID
+        if let running = state.runningApps().first(where: { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }) {
+            return (running.name, nil)
+        }
+        return (bundleID, nil)
     }
 
     private func addManual() {

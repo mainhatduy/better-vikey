@@ -13,7 +13,7 @@ final class PopupController {
         case topRight
     }
 
-    private let panel: PopupPanel
+    let panel: PopupPanel
     private var anchor: Anchor = .topRight
     private var sticky = false
     private var hiding = false
@@ -25,7 +25,7 @@ final class PopupController {
 
         panel = PopupPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
         panel.contentViewController = hosting
-        panel.setContentSize(NSSize(width: 260, height: hosting.view.fittingSize.height))
+        panel.setContentSize(NSSize(width: 256, height: hosting.view.fittingSize.height))
         panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
         panel.level = .statusBar

@@ -1,68 +1,60 @@
 import EVKeyKit
 import SwiftUI
 
-/// Chips for `customConsonants`: each letter removable, plus a field and '+' button to add one. Shown only while the checkbox is on.
+/// Chips for `customConsonants`: removable letters plus a field and '+' button.
 struct SettingsConsonantChips: View {
     @ObservedObject private var state = AppState.shared
     @State private var draft = ""
     @State private var error: String?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tokens = Tokens(scheme)
-        VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: Space.xs, alignment: .leading)], alignment: .leading, spacing: Space.xs) {
                 ForEach(state.settings.customConsonants, id: \.self) { letter in
                     chip(letter)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: state.settings.customConsonants)
 
-            HStack(spacing: 8) {
-                TextField(UIStrings.tr("consonant.placeholder"), text: $draft)
+            HStack(spacing: Space.sm) {
+                TextField("", text: $draft, prompt: Text(UIStrings.tr("consonant.placeholder")))
+                    .labelsHidden()
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 80)
+                    .frame(width: 72)
                     .onSubmit(add)
-                    // A letter is added as soon as it is typed; the + button and Return stay as a way to retry.
                     .onChange(of: draft) { _ in
                         if draft.isEmpty { error = nil } else { add() }
                     }
                 Button(action: add) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(tokens.primaryFg)
-                        .frame(width: 24, height: 24)
-                        .background(tokens.primary, in: Circle())
                 }
-                .pointerCursor()
-                .buttonStyle(.plain)
+                .controlSize(.small)
             }
+
             if let error {
                 Text(error)
-                    .font(.system(size: 12))
-                    .foregroundStyle(tokens.danger)
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
         }
-        .padding(14)
+        .padding(.vertical, Space.xs)
     }
 
     private func chip(_ letter: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Space.xs) {
             Text(letter.uppercased())
-                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .font(.system(.callout, design: .monospaced).weight(.semibold))
             Button {
                 state.removeCustomConsonant(letter)
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
-                .pointerCursor()
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Color.primary.opacity(0.09), in: Capsule())
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+        .background(.quaternary, in: Capsule())
     }
 
     private func add() {

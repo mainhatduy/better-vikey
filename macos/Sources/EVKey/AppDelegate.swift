@@ -9,15 +9,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // claim() is true when another copy is already running; that copy has been asked to open Bảng điều khiển, so this one quits.
-        if SingleInstance.claim() {
+        if DebugOptions.show == nil && SingleInstance.claim() {
             NSApp.terminate(nil)
             return
         }
 
         GlassAppearance.shared.applyTheme()
         AppState.shared.start()
-        AppState.shared.onTranslateHotkey = { Task { await TranslateController.shared.run() } }
-        AppState.shared.onActionsHotkey = { Task { await ActionPanelController.shared.open() } }
         statusItem = StatusItemController()
         banner = BannerController()
         banner?.start()
@@ -31,6 +29,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if DebugOptions.show == "popup" {
             PopupController.shared.showSticky()
+        }
+        if let path = DebugOptions.screenshotPath {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                let targetWindow: NSWindow? = if DebugOptions.show == "popup" {
+                    PopupController.shared.panel
+                } else {
+                    SettingsWindowController.shared.nsWindow
+                }
+                if let targetWindow {
+                    DebugOptions.capture(targetWindow, to: path)
+                }
+                NSApp.terminate(nil)
+            }
         }
     }
 }
