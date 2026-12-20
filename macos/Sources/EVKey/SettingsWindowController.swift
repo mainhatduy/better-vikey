@@ -4,11 +4,10 @@ import SwiftUI
 
 /// Selected sidebar tab, shared between the window and callers that want a specific tab.
 final class SettingsNavigation: ObservableObject {
-    /// `EVKEY_DEBUG_TAB=<tab>` mở thẳng mục đó, để chụp màn hình từng trang.
     @Published var tab: SettingsTab = DebugOptions.tab.flatMap(SettingsTab.fromDebug) ?? .typing
 }
 
-/// Owns the Bảng điều khiển window. It is created once and reused; closing only hides it.
+/// Owns the Settings window. Created once and reused; closing only hides it.
 @MainActor
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
@@ -19,21 +18,19 @@ final class SettingsWindowController {
     private init() {
         let hosting = NSHostingController(rootView: SettingsView(navigation: navigation))
         window = NSWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = true
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.setContentSize(NSSize(width: 680, height: 500))
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
+        window.setContentSize(NSSize(width: 680, height: 520))
+        window.contentMinSize = NSSize(width: 640, height: 460)
         window.isReleasedWhenClosed = false
         window.center()
-        window.level = .floating
+        window.level = .normal
     }
 
     /// Shows the window, optionally jumping to a tab. `nil` keeps the current tab.
     func show(tab: SettingsTab?) {
         if let tab { navigation.tab = tab }
-        // Refreshed on every show so the title follows a live language change.
-        window.title = UIStrings.tr("window.title")
+        window.title = navigation.tab.title
         NSApp.activate(ignoringOtherApps: true)
         let opening = !window.isVisible
         if opening { window.alphaValue = 0 }
@@ -46,7 +43,9 @@ final class SettingsWindowController {
         }
     }
 
-    /// Whether the window currently floats above others. Read by the pin button so its state matches the real level.
+    var nsWindow: NSWindow { window }
+
+    /// Whether the window currently floats above others.
     var isPinned: Bool { window.level == .floating }
 
     /// Keeps the window above other windows, or returns it to the normal level. Not persisted.

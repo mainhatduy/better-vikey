@@ -3,7 +3,7 @@ import EVKeyKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Export and import of settings plus macros as one TOML file (same format as the Windows export).
+/// Export and import of settings plus macros as one TOML file.
 struct SettingsBackupSection: View {
     @ObservedObject private var state = AppState.shared
     @State private var message: String?
@@ -12,23 +12,16 @@ struct SettingsBackupSection: View {
     private static var tomlTypes: [UTType] { [UTType(filenameExtension: "toml") ?? .plainText] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsHeading(UIStrings.misc("backup.heading"))
-            SettingsGroup {
-                SettingsActionRow(
-                    title: UIStrings.misc("backup.exportTitle"), subtitle: nil
-                ) {
-                    Button(UIStrings.misc("backup.exportButton"), action: export)
-                }
-                SettingsActionRow(
-                    title: UIStrings.misc("backup.importTitle"), subtitle: nil
-                ) {
-                    Button(UIStrings.misc("backup.importButton"), action: importConfig)
-                }
+        LabeledContent(UIStrings.misc("backup.heading")) {
+            HStack(spacing: Space.sm) {
+                Button(UIStrings.misc("backup.exportButton") + "…", action: export)
+                Button(UIStrings.misc("backup.importButton"), action: importConfig)
             }
-            if let message {
-                SettingsResultText(text: message, isError: failed)
-            }
+        }
+        if let message {
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(failed ? .red : .secondary)
         }
     }
 

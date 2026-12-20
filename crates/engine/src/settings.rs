@@ -8,7 +8,6 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::Config;
-use crate::hotkey::parse_hotkey;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -58,28 +57,6 @@ pub enum UiLanguage {
     En,
 }
 
-/// What EVKey does with a translation besides showing it in the popup.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum TranslateAction {
-    /// Only show the popup.
-    #[default]
-    Show,
-    /// Also put the translation on the clipboard.
-    Copy,
-    /// Also paste the translation over the selected text.
-    Replace,
-}
-
-/// Service that translates the selected text.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum TranslateProvider {
-    #[default]
-    Google,
-    /// Gemini with the API key saved for the AI actions.
-    Gemini,
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
@@ -154,16 +131,22 @@ pub struct Settings {
     pub auto_check_updates: bool,
     /// Version (`2.3.0`) the user chose to skip; its update popup is not shown again.
     pub skipped_update: String,
-    /// Key chord (`ctrl+alt+t`, must end in a key; `none` disables) that translates the selected text.
-    pub translate_hotkey: String,
-    /// What happens to the translation after it is shown.
-    pub translate_action: TranslateAction,
-    /// Service used for translating.
-    pub translate_provider: TranslateProvider,
-    /// Milliseconds the translation popup stays on screen; 0 keeps it until it is clicked. Otherwise 100-600000.
-    pub translate_popup_ms: u32,
-    /// Key chord (`ctrl+alt+a`, must end in a key; `none` disables) that opens the action panel on the selected text.
-    pub action_hotkey: String,
+    /// Removed: still accepted so older `config.toml` files load; dropped on the next save.
+    #[serde(rename = "translate_hotkey", skip_serializing)]
+    #[doc(hidden)]
+    pub legacy_translate_hotkey: Option<String>,
+    #[serde(rename = "translate_action", skip_serializing)]
+    #[doc(hidden)]
+    pub legacy_translate_action: Option<String>,
+    #[serde(rename = "translate_provider", skip_serializing)]
+    #[doc(hidden)]
+    pub legacy_translate_provider: Option<String>,
+    #[serde(rename = "translate_popup_ms", skip_serializing)]
+    #[doc(hidden)]
+    pub legacy_translate_popup_ms: Option<u32>,
+    #[serde(rename = "action_hotkey", skip_serializing)]
+    #[doc(hidden)]
+    pub legacy_action_hotkey: Option<String>,
 }
 
 impl Default for Settings {
@@ -208,11 +191,11 @@ impl Default for Settings {
             ui_language: UiLanguage::Vi,
             auto_check_updates: true,
             skipped_update: String::new(),
-            translate_hotkey: "ctrl+alt+t".to_string(),
-            translate_action: TranslateAction::Show,
-            translate_provider: TranslateProvider::Google,
-            translate_popup_ms: 5000,
-            action_hotkey: "ctrl+alt+a".to_string(),
+            legacy_translate_hotkey: None,
+            legacy_translate_action: None,
+            legacy_translate_provider: None,
+            legacy_translate_popup_ms: None,
+            legacy_action_hotkey: None,
         }
     }
 }
@@ -292,19 +275,6 @@ impl Settings {
         }
         if let Some(bad) = self.custom_consonants.iter().find(|s| !is_letter(s)) {
             return Err(format!("custom_consonants: mỗi phụ âm phải là 1 chữ cái a-z: {bad}"));
-        }
-        match parse_hotkey(&self.translate_hotkey) {
-            Ok(Some(hk)) if hk.vk.is_none() => return Err(format!("translate_hotkey phải kết thúc bằng một phím: {}", self.translate_hotkey)),
-            Err(e) => return Err(format!("translate_hotkey: {e}")),
-            _ => {}
-        }
-        match parse_hotkey(&self.action_hotkey) {
-            Ok(Some(hk)) if hk.vk.is_none() => return Err(format!("action_hotkey phải kết thúc bằng một phím: {}", self.action_hotkey)),
-            Err(e) => return Err(format!("action_hotkey: {e}")),
-            _ => {}
-        }
-        if self.translate_popup_ms != 0 && !(100..=600_000).contains(&self.translate_popup_ms) {
-            return Err("translate_popup_ms phải là 0 (không tự đóng) hoặc từ 100 đến 600000".into());
         }
         Ok(())
     }
@@ -405,20 +375,6 @@ mod tests {
         assert!(!s.is_excluded_on(true, "game.exe"));
     }
 
-    #[test]
-    fn translate_popup_time_is_validated_and_action_round_trips() {
-        let mut s = Settings { translate_popup_ms: 99, ..Settings::default() };
-        assert!(s.validate().is_err());
-        s.translate_popup_ms = 600_001;
-        assert!(s.validate().is_err());
-        s.translate_popup_ms = 0;
-        assert!(s.validate().is_ok());
-        s.translate_popup_ms = 30_000;
-        assert!(s.validate().is_ok());
-        let toml_text = toml::to_string(&Settings { translate_action: TranslateAction::Replace, ..Settings::default() }).unwrap();
-        assert!(toml_text.contains("translate_action = \"replace\""));
-        assert_eq!(toml::from_str::<Settings>(&toml_text).unwrap().translate_action, TranslateAction::Replace);
-    }
 
     #[test]
     fn banner_values_are_validated() {

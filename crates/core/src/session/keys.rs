@@ -55,10 +55,6 @@ pub struct Reaction {
     pub hotkey_toggled: bool,
     /// Alt-hotkey: inject a throwaway key (VK 0xFF down/up) so releasing Alt does not open the window menu.
     pub dummy_key: bool,
-    /// The translate hotkey was pressed; the host translates the selected text.
-    pub translate_requested: bool,
-    /// The action hotkey was pressed; the host opens the action panel on the selected text.
-    pub actions_requested: bool,
 }
 
 /// Group index of a modifier virtual key (the hook reports the left/right variants); `None` for other keys.

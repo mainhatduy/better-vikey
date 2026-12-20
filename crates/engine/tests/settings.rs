@@ -78,3 +78,20 @@ fn config_from_2x_with_backend_key_still_loads_and_drops_it_on_save() {
     evkey_engine::settings::save(&d, &l).unwrap();
     assert!(!std::fs::read_to_string(d.join("config.toml")).unwrap().contains("backend"));
 }
+
+#[test]
+fn config_with_legacy_translate_and_action_keys_loads_and_drops_them_on_save() {
+    let d = temp_dir("legacy-translate");
+    std::fs::write(
+        d.join("config.toml"),
+        "translate_hotkey = \"ctrl+alt+t\"\ntranslate_action = \"copy\"\ntranslate_provider = \"gemini\"\ntranslate_popup_ms = 5000\naction_hotkey = \"ctrl+alt+a\"\nquick_telex = true\n",
+    )
+    .unwrap();
+    let l = load(&d).unwrap();
+    assert!(l.settings.quick_telex);
+    evkey_engine::settings::save(&d, &l).unwrap();
+    let saved = std::fs::read_to_string(d.join("config.toml")).unwrap();
+    for key in ["translate_hotkey", "translate_action", "translate_provider", "translate_popup_ms", "action_hotkey"] {
+        assert!(!saved.contains(key), "saved config.toml still contains {key}");
+    }
+}

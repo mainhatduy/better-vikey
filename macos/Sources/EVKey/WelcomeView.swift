@@ -1,10 +1,8 @@
 import EVKeyKit
 import SwiftUI
 
-/// First-open card over Bảng điều khiển: pick the input method, see the toggle hotkey, try typing. Same three steps as
-/// the Windows welcome screen. The caller decides when it shows (see `WelcomeView.seen`) and what closing does.
+/// First-open card over Settings: pick input method, see toggle hotkey, try typing.
 struct WelcomeView: View {
-    /// UserDefaults flag, set once the card was closed. Same name as the Windows `localStorage` key.
     static let seenKey = "evkey-welcomed"
 
     static var seen: Bool {
@@ -16,65 +14,70 @@ struct WelcomeView: View {
     @ObservedObject private var state = AppState.shared
     @State private var tryText = ""
     @FocusState private var tryFocused: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    private static let inputChoices: [ChoiceOption<InputKind>] = [
-        ChoiceOption(value: .telex, label: "Telex"),
-        ChoiceOption(value: .vni, label: "VNI"),
-        ChoiceOption(value: .simpleTelex1, label: "Simple Telex 1"),
-        ChoiceOption(value: .simpleTelex2, label: "Simple Telex 2"),
-    ]
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.28)
+            Color.black.opacity(0.25)
             card
         }
         .onAppear { tryFocused = true }
-        // The try field has focus and eats Esc before the Skip button's cancel shortcut sees it.
         .onExitCommand(perform: onClose)
     }
 
     private var card: some View {
-        let tokens = Tokens(scheme)
-        return VStack(spacing: 6) {
-            LogoMark(letter: "V", size: 48)
+        VStack(spacing: Space.sm) {
+            LogoMark(letter: "V", size: 44)
+
             Text(UIStrings.misc("welcome.title"))
-                .font(.system(size: 19, weight: .bold))
-                .foregroundStyle(tokens.fg)
-                .padding(.top, 6)
+                .font(.title2.bold())
+                .padding(.top, Space.xs)
+
             Text(UIStrings.misc("welcome.sub"))
-                .font(.system(size: 12.5))
-                .foregroundStyle(tokens.fgMuted)
+                .font(.callout)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 8)
+                .padding(.bottom, Space.sm)
 
             if !state.accessibilityTrusted {
-                HStack(spacing: 10) {
+                HStack(spacing: Space.md) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(tokens.warning)
-                    SettingsRowLabel(title: UIStrings.tr("typing.access.missing"), subtitle: UIStrings.tr("typing.access.missingDetail"))
-                    Spacer(minLength: 8)
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(UIStrings.tr("typing.access.missing"))
+                            .font(.headline)
+                        Text(UIStrings.tr("typing.access.missingDetail"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: Space.sm)
                     Button(UIStrings.tr("common.openSettings"), action: state.openAccessibilitySettings)
-                        .buttonStyle(PressButtonStyle(primary: true))
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
                 }
-                .padding(10)
-                .settingsBlock()
-                .padding(.bottom, 6)
+                .padding(Space.md)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.lg) {
                 step(1, title: UIStrings.misc("welcome.stepInput")) {
-                    SettingsDropdown(choices: Self.inputChoices, selection: state.binding(\.inputType))
+                    Picker("", selection: state.binding(\.inputType)) {
+                        Text("Telex").tag(InputKind.telex)
+                        Text("VNI").tag(InputKind.vni)
+                        Text("Simple Telex 1").tag(InputKind.simpleTelex1)
+                        Text("Simple Telex 2").tag(InputKind.simpleTelex2)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
+
                 step(2, title: UIStrings.misc("welcome.stepToggle")) {
                     Text(hotkeyLine)
-                        .font(.system(size: 13))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
                 step(3, title: UIStrings.misc("welcome.stepTry")) {
                     TextField(tryPlaceholder, text: $tryText, axis: .vertical)
                         .lineLimit(2...4)
@@ -82,27 +85,25 @@ struct WelcomeView: View {
                         .focused($tryFocused)
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, Space.xs)
 
             HStack {
                 Spacer()
                 Button(UIStrings.misc("welcome.skip"), action: onClose)
-                    .buttonStyle(PressButtonStyle())
+                    .buttonStyle(.bordered)
                     .keyboardShortcut(.cancelAction)
                 Button(UIStrings.misc("welcome.start"), action: onClose)
-                    .buttonStyle(PressButtonStyle(primary: true))
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(.top, 18)
+            .padding(.top, Space.lg)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 20)
+        .padding(Space.xxl)
         .frame(width: 420)
-        .background(tokens.window, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(tokens.cardBorder, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.18), radius: 20, y: 8)
     }
@@ -117,23 +118,20 @@ struct WelcomeView: View {
         UIStrings.misc(state.settings.inputType == .vni ? "welcome.tryVni" : "welcome.tryTelex")
     }
 
-    /// A numbered step: the number badge on the left, bold title and the control on the right.
     private func step<Content: View>(
         _ number: Int, title: String, @ViewBuilder content: () -> Content
     ) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Space.md) {
             Text("\(number)")
-                .font(.system(size: 11.5, weight: .bold))
-                .foregroundStyle(Tokens(scheme).primaryFg)
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
                 .frame(width: 22, height: 22)
-                .background(Tokens(scheme).primary, in: Circle())
-            VStack(alignment: .leading, spacing: 6) {
+                .background(.quaternary, in: Circle())
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(minHeight: 28, alignment: .leading)
+                    .font(.headline)
                 content()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

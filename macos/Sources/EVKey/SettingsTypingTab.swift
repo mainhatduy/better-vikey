@@ -1,45 +1,19 @@
 import EVKeyKit
 import SwiftUI
 
-/// Typing tab: flat status row, core typing & hotkey controls, and advanced options.
+/// Typing tab: native grouped Form with status, input method, smart typing, and collapsible advanced options.
 struct SettingsTypingTab: View {
     @ObservedObject private var state = AppState.shared
     @State private var recorder: String?
-    @Environment(\.colorScheme) private var scheme
-
-    private static let inputChoices: [ChoiceOption<InputKind>] = [
-        ChoiceOption(value: .telex, label: "Telex"),
-        ChoiceOption(value: .vni, label: "VNI"),
-        ChoiceOption(value: .simpleTelex1, label: "Simple Telex 1"),
-        ChoiceOption(value: .simpleTelex2, label: "Simple Telex 2"),
-    ]
-
-    private static var toneChoices: [ChoiceOption<TonePlacement>] {
-        [
-            ChoiceOption(value: .new, label: UIStrings.tr("typing.tone.modern")),
-            ChoiceOption(value: .old, label: UIStrings.tr("typing.tone.classic")),
-        ]
-    }
-
-    private static var tableChoices: [ChoiceOption<CodeTable>] {
-        [
-            ChoiceOption(value: .unicode, label: "Unicode"),
-            ChoiceOption(value: .tcvn3, label: "TCVN3"),
-            ChoiceOption(value: .vniWindows, label: "VNI Windows"),
-            ChoiceOption(value: .unicodeCompound, label: UIStrings.tr("codeTable.unicodeCompound")),
-        ]
-    }
-
-    private static var tempOffChoices: [ChoiceOption<TempOffKey>] {
-        [
-            ChoiceOption(value: .none, label: UIStrings.tr("keys.tempOff.none")),
-            ChoiceOption(value: .ctrl, label: "⌃"),
-            ChoiceOption(value: .alt, label: "⌥"),
-        ]
-    }
+    @State private var showAdvanced = false
 
     private var inputLabel: String {
-        Self.inputChoices.first { $0.value == state.settings.inputType }?.label ?? ""
+        switch state.settings.inputType {
+        case .telex: "Telex"
+        case .vni: "VNI"
+        case .simpleTelex1: "Simple Telex 1"
+        case .simpleTelex2: "Simple Telex 2"
+        }
     }
 
     private var vietnameseBinding: Binding<Bool> {
@@ -47,200 +21,166 @@ struct SettingsTypingTab: View {
     }
 
     var body: some View {
-        let tokens = Tokens(scheme)
-        SettingsPage(title: UIStrings.tr("tab.typing")) {
-            statusRow(tokens: tokens)
+        Form {
+            Section {
+                statusRow
 
-            SettingsGroup {
-                SettingsMenuRow(
-                    title: UIStrings.tr("typing.inputMethod"),
-                    choices: Self.inputChoices,
-                    selection: state.binding(\.inputType))
+                Picker(UIStrings.tr("typing.inputMethod"), selection: state.binding(\.inputType)) {
+                    Text("Telex").tag(InputKind.telex)
+                    Text("VNI").tag(InputKind.vni)
+                    Text("Simple Telex 1").tag(InputKind.simpleTelex1)
+                    Text("Simple Telex 2").tag(InputKind.simpleTelex2)
+                }
+                .pickerStyle(.menu)
 
                 SettingsHotkeyRow(
                     id: "toggle",
                     title: UIStrings.tr("keys.toggle"),
-                    subtitle: "",
                     chord: state.binding(\.toggleHotkey),
                     recorder: $recorder,
-                    others: [state.settings.translateHotkey, state.settings.actionHotkey],
-                    conflictNames: [
-                        state.settings.translateHotkey: UIStrings.tr("translate.hotkey"),
-                        state.settings.actionHotkey: UIStrings.tr("actions.hotkey"),
-                    ],
-                    allowsModifierOnly: true)
-
-                SettingsCard {
-                    SettingsToggleLine(
-                        title: UIStrings.tr("smart.spellCheck"),
-                        isOn: state.binding(\.checkSpelling))
-                    RevealGroup(isShown: state.settings.checkSpelling) {
-                        SettingsDivider()
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.restore"),
-                            isOn: state.binding(\.restoreIfWrongSpelling))
-                    }
-                }
-
-                SettingsToggleRow(
-                    title: UIStrings.tr("smart.english"),
-                    beta: true,
-                    isOn: state.binding(\.restoreEnglish))
-
-                SettingsToggleRow(
-                    title: UIStrings.tr("smart.perApp"),
-                    isOn: state.binding(\.rememberAppMode))
-
-                SettingsToggleRow(
-                    title: UIStrings.tr("smart.escUndo"),
-                    isOn: state.binding(\.undoWord))
-
-                capitalizeCard(tokens: tokens)
+                    allowsModifierOnly: true
+                )
             }
 
-            SettingsAdvanced(pane: "typing") {
-                SettingsHeading(UIStrings.tr("typing.toneHeading"))
-                SettingsGroup {
-                    SettingsChoiceRow(
-                        title: UIStrings.tr("typing.tonePlacement"),
-                        choices: Self.toneChoices,
-                        selection: state.binding(\.tonePlacement))
-                    SettingsMenuRow(
-                        title: UIStrings.tr("typing.codeTable"),
-                        choices: Self.tableChoices,
-                        selection: state.binding(\.codeTable))
-                    SettingsToggleRow(
-                        title: UIStrings.tr("typing.freeTone"),
-                        isOn: state.binding(\.freeMark))
-                    SettingsChoiceRow(
-                        title: UIStrings.tr("keys.tempOff"),
-                        choices: Self.tempOffChoices,
-                        selection: state.binding(\.tempOffKey))
+            Section(UIStrings.tr("smart.heading")) {
+                Toggle(UIStrings.tr("smart.spellCheck"), isOn: state.binding(\.checkSpelling))
+
+                if state.settings.checkSpelling {
+                    Toggle(UIStrings.tr("smart.restore"), isOn: state.binding(\.restoreIfWrongSpelling))
                 }
 
-                SettingsHeading(UIStrings.tr("smart.quickTyping"))
-                SettingsGroup {
-                    RevealGroup(isShown: state.settings.inputType != .vni) {
-                        SettingsToggleRow(
-                            title: UIStrings.tr("smart.quickTelex"),
-                            subtitle: "cc→ch, gg→gi, kk→kh, nn→ng, qq→qu, pp→ph, tt→th",
-                            isOn: state.binding(\.quickTelex))
+                Toggle(isOn: state.binding(\.restoreEnglish)) {
+                    HStack(spacing: Space.xs) {
+                        Text(UIStrings.tr("smart.english"))
+                        Text("Beta")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: Capsule())
                     }
-                    SettingsToggleRow(
-                        title: UIStrings.tr("smart.quickStart"),
-                        subtitle: "f→ph, j→gi, w→qu",
-                        isOn: state.binding(\.quickStartConsonant))
-                    SettingsToggleRow(
-                        title: UIStrings.tr("smart.quickEnd"),
-                        subtitle: "g→ng, h→nh, k→ch",
-                        isOn: state.binding(\.quickEndConsonant))
-                    SettingsCard {
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.customConsonants"),
-                            isOn: state.binding(\.allowConsonantZfwj))
-                        RevealGroup(isShown: state.settings.allowConsonantZfwj) {
-                            SettingsDivider()
-                            SettingsConsonantChips()
+                }
+
+                Toggle(UIStrings.tr("smart.perApp"), isOn: state.binding(\.rememberAppMode))
+                Toggle(UIStrings.tr("smart.escUndo"), isOn: state.binding(\.undoWord))
+
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    Toggle(UIStrings.tr("smart.autoCapitalize"), isOn: state.binding(\.upperCaseFirstChar))
+                    if state.settings.upperCaseFirstChar {
+                        HStack(spacing: Space.sm) {
+                            capChip(UIStrings.tr("smart.capsPunct"), isOn: state.binding(\.upperCaseAfterPunct))
+                            capChip(UIStrings.tr("smart.capsEnter"), isOn: state.binding(\.upperCaseAfterEnter))
+                            capChip(UIStrings.tr("smart.capsFirst"), isOn: state.binding(\.upperCaseFirstLetter))
                         }
                     }
                 }
+            }
 
-                SettingsHeading(UIStrings.tr("smart.english"))
-                SettingsGroup {
-                    SettingsCard {
-                        SettingsToggleLine(
-                            title: UIStrings.tr("smart.englishUndo"),
-                            isOn: state.binding(\.undoEnglishRestore))
-                        SettingsDivider()
-                        SettingsWordListLine(
-                            title: UIStrings.tr("smart.englishExtra"),
-                            subtitle: "",
-                            placeholder: "rust react",
-                            keyPath: \.englishWordsExtra)
-                        SettingsDivider()
-                        SettingsWordListLine(
-                            title: UIStrings.tr("smart.englishExcluded"),
-                            subtitle: "",
-                            placeholder: "was",
-                            keyPath: \.englishWordsExcluded)
+            Section {
+                DisclosureGroup(UIStrings.misc("advanced"), isExpanded: $showAdvanced) {
+                    Picker(UIStrings.tr("typing.tonePlacement"), selection: state.binding(\.tonePlacement)) {
+                        Text(UIStrings.tr("typing.tone.modern")).tag(TonePlacement.new)
+                        Text(UIStrings.tr("typing.tone.classic")).tag(TonePlacement.old)
                     }
+                    .pickerStyle(.segmented)
+
+                    Picker(UIStrings.tr("typing.codeTable"), selection: state.binding(\.codeTable)) {
+                        Text("Unicode").tag(CodeTable.unicode)
+                        Text("TCVN3").tag(CodeTable.tcvn3)
+                        Text("VNI Windows").tag(CodeTable.vniWindows)
+                        Text(UIStrings.tr("codeTable.unicodeCompound")).tag(CodeTable.unicodeCompound)
+                    }
+                    .pickerStyle(.menu)
+
+                    Toggle(UIStrings.tr("typing.freeTone"), isOn: state.binding(\.freeMark))
+
+                    Picker(UIStrings.tr("keys.tempOff"), selection: state.binding(\.tempOffKey)) {
+                        Text(UIStrings.tr("keys.tempOff.none")).tag(TempOffKey.none)
+                        Text("⌃").tag(TempOffKey.ctrl)
+                        Text("⌥").tag(TempOffKey.alt)
+                    }
+                    .pickerStyle(.segmented)
+
+                    if state.settings.inputType != .vni {
+                        Toggle(isOn: state.binding(\.quickTelex)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(UIStrings.tr("smart.quickTelex"))
+                                Text("cc→ch, gg→gi, kk→kh, nn→ng, qq→qu, pp→ph, tt→th")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    Toggle(isOn: state.binding(\.quickStartConsonant)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(UIStrings.tr("smart.quickStart"))
+                            Text("f→ph, j→gi, w→qu")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Toggle(isOn: state.binding(\.quickEndConsonant)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(UIStrings.tr("smart.quickEnd"))
+                            Text("g→ng, h→nh, k→ch")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Toggle(UIStrings.tr("smart.customConsonants"), isOn: state.binding(\.allowConsonantZfwj))
+                    if state.settings.allowConsonantZfwj {
+                        SettingsConsonantChips()
+                    }
+
+                    Toggle(UIStrings.tr("smart.englishUndo"), isOn: state.binding(\.undoEnglishRestore))
+                    SettingsWordListLine(
+                        title: UIStrings.tr("smart.englishExtra"),
+                        placeholder: "rust react",
+                        keyPath: \.englishWordsExtra
+                    )
+                    SettingsWordListLine(
+                        title: UIStrings.tr("smart.englishExcluded"),
+                        placeholder: "was",
+                        keyPath: \.englishWordsExcluded
+                    )
                 }
             }
         }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
     }
 
-    private func statusRow(tokens: Tokens) -> some View {
-        HStack(spacing: 12) {
-            LogoMark(letter: state.isEnglish ? "E" : "V", size: 36)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(state.isEnglish ? UIStrings.tr("hero.english") : UIStrings.tr("hero.vietnamese", inputLabel))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(tokens.fg)
-                    if state.settings.toggleHotkey != "none" {
-                        Text(HotkeyChord.label(state.settings.toggleHotkey))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(tokens.fgMuted)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(tokens.control, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                }
-                HStack(spacing: 6) {
+    private var statusRow: some View {
+        HStack(spacing: Space.md) {
+            LogoMark(letter: state.isEnglish ? "E" : "V", size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.isEnglish ? UIStrings.tr("hero.english") : UIStrings.tr("hero.vietnamese", inputLabel))
+                    .font(.headline)
+                HStack(spacing: Space.xs) {
                     Circle()
-                        .fill(state.accessibilityTrusted ? tokens.success : tokens.warning)
+                        .fill(state.accessibilityTrusted ? Color.green : Color.orange)
                         .frame(width: 7, height: 7)
                     Text(state.accessibilityTrusted ? UIStrings.tr("typing.access.granted") : UIStrings.tr("typing.access.missing"))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(tokens.fgMuted)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     if !state.accessibilityTrusted {
                         Button(UIStrings.tr("common.openSettings"), action: state.openAccessibilitySettings)
-                            .buttonStyle(PressButtonStyle())
-                            .pointerCursor()
+                            .controlSize(.small)
                     }
                 }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: Space.sm)
             Toggle("", isOn: vietnameseBinding)
                 .labelsHidden()
-                .toggleStyle(SettingsSwitchStyle(large: true))
-        }
-        .padding(14)
-        .settingsBlock()
-    }
-
-    private func capitalizeCard(tokens: Tokens) -> some View {
-        SettingsCard {
-            SettingsToggleLine(
-                title: UIStrings.tr("smart.autoCapitalize"),
-                isOn: state.binding(\.upperCaseFirstChar))
-            RevealGroup(isShown: state.settings.upperCaseFirstChar) {
-                SettingsDivider()
-                HStack(spacing: 6) {
-                    pillToggle(UIStrings.tr("smart.capsPunct"), isOn: state.binding(\.upperCaseAfterPunct), tokens: tokens)
-                    pillToggle(UIStrings.tr("smart.capsEnter"), isOn: state.binding(\.upperCaseAfterEnter), tokens: tokens)
-                    pillToggle(UIStrings.tr("smart.capsFirst"), isOn: state.binding(\.upperCaseFirstLetter), tokens: tokens)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-            }
         }
     }
 
-    private func pillToggle(_ title: String, isOn: Binding<Bool>, tokens: Tokens) -> some View {
-        let active = isOn.wrappedValue
-        return Button {
-            isOn.wrappedValue.toggle()
-        } label: {
-            Text(title)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(active ? tokens.primaryFg : tokens.fgMuted)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(active ? tokens.primary : tokens.control, in: Capsule())
-        }
-        .buttonStyle(PressButtonStyle(chrome: false))
-        .pointerCursor()
+    private func capChip(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
     }
 }

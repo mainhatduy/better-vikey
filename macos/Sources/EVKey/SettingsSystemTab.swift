@@ -2,60 +2,66 @@ import AppKit
 import EVKeyKit
 import SwiftUI
 
-/// "Giao diện & Hệ thống": chủ đề, chất liệu, màu nhấn; ngôn ngữ, khởi động cùng máy, âm thanh; nâng cao là dữ liệu.
+/// System tab: native grouped Form with General settings and collapsible Advanced (config folder, backup, reset).
 struct SettingsSystemTab: View {
     @ObservedObject private var state = AppState.shared
-
-    private static let languageChoices: [ChoiceOption<UILanguage>] = [
-        ChoiceOption(value: .vi, label: "Tiếng Việt"),
-        ChoiceOption(value: .en, label: "English"),
-    ]
+    @ObservedObject private var appearance = GlassAppearance.shared
+    @State private var showAdvanced = false
 
     var body: some View {
-        SettingsPage(title: UIStrings.tr("tab.system")) {
-            SettingsGroup {
-                SettingsGlassSection()
-                SettingsMenuRow(
-                    title: UIStrings.tr("system.uiLanguage"),
-                    choices: Self.languageChoices,
-                    selection: state.binding(\.uiLanguage))
-                SettingsToggleRow(
-                    title: UIStrings.tr("system.launchAtLogin"),
+        Form {
+            Section(UIStrings.tr("system.generalHeading")) {
+                Picker(UIStrings.tr("glass.theme"), selection: $appearance.theme) {
+                    ForEach(GlassAppearance.Theme.allCases) { theme in
+                        Text(theme.label).tag(theme)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Picker(UIStrings.tr("system.uiLanguage"), selection: state.binding(\.uiLanguage)) {
+                    Text("Tiếng Việt").tag(UILanguage.vi)
+                    Text("English").tag(UILanguage.en)
+                }
+                .pickerStyle(.menu)
+
+                Toggle(
+                    UIStrings.tr("system.launchAtLogin"),
                     isOn: Binding(
                         get: { state.autostart },
-                        set: { value in state.perform { try state.setAutostart(value) } }))
-                SettingsToggleRow(
-                    title: UIStrings.tr("system.speakOnSwitch"),
-                    isOn: state.binding(\.toggleSound))
+                        set: { value in state.perform { try state.setAutostart(value) } }
+                    )
+                )
+
+                Toggle(UIStrings.tr("system.speakOnSwitch"), isOn: state.binding(\.toggleSound))
             }
 
-            SettingsAdvanced(pane: "system") {
-                SettingsHeading(UIStrings.tr("system.lookHeading"))
-                SettingsGroup {
-                    SettingsGlassSection(advanced: true)
-                }
-
-                SettingsHeading(UIStrings.tr("system.configFiles"))
-                SettingsCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(state.configDir)
-                            .font(.system(size: 12, design: .monospaced))
-                            .textSelection(.enabled)
-                            .foregroundStyle(.secondary)
-                        HStack {
+            Section {
+                DisclosureGroup(UIStrings.misc("advanced"), isExpanded: $showAdvanced) {
+                    LabeledContent(UIStrings.tr("system.configFiles")) {
+                        HStack(spacing: Space.sm) {
+                            Text(state.configDir)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .textSelection(.enabled)
                             Button(UIStrings.tr("system.openFolder"), action: state.openConfigDir)
-                            Spacer()
-                            Button(UIStrings.tr("system.reset"), role: .destructive) {
-                                if confirmResetConfig() { state.perform { try state.resetConfig() } }
-                            }
                         }
                     }
-                    .padding(14)
-                }
 
-                SettingsBackupSection()
+                    SettingsBackupSection()
+
+                    HStack {
+                        Spacer()
+                        Button(UIStrings.tr("system.reset"), role: .destructive) {
+                            if confirmResetConfig() { state.perform { try state.resetConfig() } }
+                        }
+                    }
+                }
             }
         }
+        .formStyle(.grouped)
+        .toggleStyle(.switch)
     }
 }
 

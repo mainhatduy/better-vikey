@@ -1,55 +1,30 @@
 import EVKeyKit
 import SwiftUI
 
-/// Bảng điều khiển: sidebar of tabs, notices for missing permission or a broken config, and the selected tab.
+/// Main Settings window: native NavigationSplitView with compact sidebar and grouped form detail.
 struct SettingsView: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject private var state = AppState.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
-    /// True on the very first open; closing the welcome card records it in UserDefaults.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showWelcome = !WelcomeView.seen
-    /// +1 when the last tab change moved down the sidebar, -1 when it moved up; the new page slides in from that side.
-    @State private var direction: CGFloat = 1
 
     var body: some View {
-        HStack(spacing: 0) {
-            SettingsSidebar(navigation: navigation, onSelect: select)
-                .frame(width: 172)
-            Rectangle()
-                .fill(Tokens(scheme).separator)
-                .frame(width: 1)
-            VStack(alignment: .leading, spacing: 0) {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            SettingsSidebar(navigation: navigation)
+                .navigationSplitViewColumnWidth(188)
+        } detail: {
+            VStack(spacing: 0) {
                 notices
-                ScrollView {
-                    detail
-                        .id(navigation.tab)
-                        .transition(pageTransition)
-                        .padding(24)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // Scroll views draw under the transparent titlebar; fade the content out before it reaches the title.
-                .mask(alignment: .top) {
-                    VStack(spacing: 0) {
-                        LinearGradient(stops: [.init(color: .clear, location: 0.7), .init(color: .black, location: 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: titlebarFade)
-                        Color.black
-                    }
-                }
-                .motion(Motion.slide(), value: navigation.tab)
+                detail
             }
-            .animation(.easeInOut(duration: 0.25), value: state.accessibilityTrusted)
-            .animation(.easeInOut(duration: 0.25), value: state.configError)
+            .navigationTitle(navigation.tab.title)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    SettingsPinButton()
+                }
+            }
         }
-        .frame(minWidth: 680, minHeight: 500)
-        .glassBackdrop()
-        .overlay(alignment: .topTrailing) {
-            SettingsPinButton()
-                .padding(.top, 6)
-                .padding(.trailing, 10)
-                .ignoresSafeArea(edges: .top)
-        }
+        .frame(minWidth: 640, minHeight: 460)
         .overlay {
             if showWelcome {
                 WelcomeView(onClose: closeWelcome)
@@ -59,44 +34,22 @@ struct SettingsView: View {
         .noFocusRing()
     }
 
-    /// Đổi tab và ghi nhớ hướng để trang mới trượt từ phía mục vừa bấm.
-    private func select(_ tab: SettingsTab) {
-        guard tab != navigation.tab else { return }
-        let tabs = SettingsTab.allCases
-        let from = tabs.firstIndex(of: navigation.tab) ?? 0
-        let to = tabs.firstIndex(of: tab) ?? 0
-        direction = to > from ? 1 : -1
-        navigation.tab = tab
-    }
-
-    /// Trang mới trượt 28pt từ phía mục được bấm kèm mờ dần; trang cũ chỉ mờ đi để không chồng hai trang. Reduce Motion: không hiệu ứng.
-    private var pageTransition: AnyTransition {
-        reduceMotion
-            ? .identity
-            : .asymmetric(insertion: .offset(x: 28 * direction).combined(with: .opacity), removal: .opacity)
-    }
-
     private func closeWelcome() {
         WelcomeView.seen = true
         withAnimation(.easeOut(duration: 0.2)) { showWelcome = false }
     }
 
-    /// Height of the titlebar zone (traffic lights and title) the scrolled content must not show through; the
-    /// notices strip already sits below it.
-    private var titlebarFade: CGFloat {
-        state.accessibilityTrusted && state.configError == nil ? 36 : 0
-    }
-
     @ViewBuilder
     private var notices: some View {
         if !state.accessibilityTrusted {
-            SettingsNotice(
+            SettingsNoticeBanner(
                 text: UIStrings.tr("settings.accessNotice"),
-                buttonTitle: UIStrings.tr("settings.openAccessibility")
-            ) { state.openAccessibilitySettings() }
+                buttonTitle: UIStrings.tr("settings.openAccessibility"),
+                action: state.openAccessibilitySettings
+            )
         }
         if let error = state.configError {
-            SettingsNotice(text: error, buttonTitle: UIStrings.tr("settings.reset")) {
+            SettingsNoticeBanner(text: error, buttonTitle: UIStrings.tr("settings.reset")) {
                 if confirmResetConfig() { state.perform { try state.resetConfig() } }
             }
         }
@@ -108,41 +61,29 @@ struct SettingsView: View {
         case .typing: SettingsTypingTab()
         case .macro: SettingsMacroTab()
         case .apps: SettingsAppsTab()
-        case .translate: SettingsTranslateTab()
         case .system: SettingsSystemTab()
         }
     }
 }
 
-/// Warning strip shown above the tabs; the button resolves the problem.
-private struct SettingsNotice: View {
+private struct SettingsNoticeBanner: View {
     let text: String
     let buttonTitle: String
     let action: () -> Void
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tokens = Tokens(scheme)
-        HStack(spacing: 12) {
+        HStack(spacing: Space.md) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(tokens.warning)
+                .foregroundStyle(.orange)
             Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(tokens.fg)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button(buttonTitle, action: action)
-                .buttonStyle(PressButtonStyle())
-                .pointerCursor()
+                .controlSize(.small)
         }
-        .padding(12)
-        .background(tokens.warning.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(tokens.warning.opacity(0.25), lineWidth: 1)
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 36)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, Space.sm)
+        .background(.regularMaterial)
+        Divider()
     }
 }

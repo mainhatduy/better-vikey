@@ -1,11 +1,9 @@
 import EVKeyKit
 import SwiftUI
 
-/// Title, subtitle and a one-line field of space- or comma-separated words (`restore_english` lists).
-/// Saved on Return or when the field loses focus, so typing a space does not rewrite the text.
+/// One-line field of space- or comma-separated words (`restore_english` lists), saved on Return or blur.
 struct SettingsWordListLine: View {
     let title: String
-    let subtitle: String
     let placeholder: String
     let keyPath: WritableKeyPath<EVSettings, [String]>
     @ObservedObject private var state = AppState.shared
@@ -13,16 +11,13 @@ struct SettingsWordListLine: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsRowLabel(title: title, subtitle: subtitle)
+        LabeledContent(title) {
             TextField(placeholder, text: $text)
                 .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 260)
                 .focused($focused)
                 .onSubmit(commit)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
         .onAppear { text = state.settings[keyPath: keyPath].joined(separator: " ") }
         .onChange(of: focused) { isFocused in
             if !isFocused { commit() }

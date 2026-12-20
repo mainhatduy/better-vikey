@@ -65,71 +65,15 @@ do {
 } catch {
     check(false, "release JSON parse threw: \(error)")
 }
-// Translate: response parsing, target choice, query encoding (mirrors crates/app/src/translate.rs tests).
-let gtxJSON = #"[[["Xin chào","Hello",null,null,1],["  thế giới","world",null,null,1]],null,"en"]"#
-let parsed = Translate.parse(Data(gtxJSON.utf8))
-check(parsed == Translate.Translation(text: "Xin chào  thế giới", detected: "en"), "gtx segments join and detected language is read")
-check(Translate.parse(Data("[[]]".utf8)) == nil, "empty translation is rejected")
-check(Translate.parse(Data("not json".utf8)) == nil, "invalid JSON is rejected")
-check(Translate.target(detected: "vi") == "en", "Vietnamese source goes to English")
-check(Translate.target(detected: "vi-VN") == "en", "vi-VN counts as Vietnamese")
-check(Translate.target(detected: "en") == "vi", "English source goes to Vietnamese")
-check(Translate.target(detected: "") == "vi", "unknown source goes to Vietnamese")
-let queryURL = Translate.url(text: "a+b & c", target: "vi")?.absoluteString ?? ""
-check(queryURL.contains("q=a%2Bb%20%26%20c"), "plus and ampersand are percent-encoded in q")
-check(queryURL.contains("tl=vi") && queryURL.contains("sl=auto"), "URL carries target and auto source")
-
-// Translate hotkey: chords as the Rust core reads them.
-check(TranslateHotkey.capture(keycode: 0, control: true, option: false, shift: false, command: false) == .chord("ctrl+a"), "Control+A builds ctrl+a")
-check(TranslateHotkey.capture(keycode: 0, control: false, option: false, shift: false, command: true) == .chord("win+a"), "Command is win")
-check(TranslateHotkey.capture(keycode: 0, control: false, option: false, shift: false, command: false) == .needsModifier, "bare letter needs a modifier")
-check(TranslateHotkey.capture(keycode: 122, control: false, option: false, shift: false, command: false) == .chord("f1"), "F1 alone is allowed")
-check(TranslateHotkey.capture(keycode: 49, control: true, option: true, shift: false, command: false) == .chord("ctrl+alt+space"), "Space with two modifiers")
-check(TranslateHotkey.capture(keycode: 36, control: true, option: false, shift: false, command: false) == .badKey, "Return is not bindable")
-check(TranslateHotkey.capture(keycode: 18, control: false, option: true, shift: true, command: false) == .chord("alt+shift+1"), "modifier order is ctrl alt shift win")
-check(TranslateHotkey.labels("ctrl+alt+t") == ["⌃", "⌥", "T"], "labels use symbols")
-check(TranslateDisplayTime.unit(forMs: 0) == .never && TranslateDisplayTime.unit(forMs: 5000) == .s && TranslateDisplayTime.unit(forMs: 250) == .ms, "unit from stored milliseconds")
-check(TranslateDisplayTime.shownValue(ms: 5000, unit: .s) == 5 && TranslateDisplayTime.shownValue(ms: 250, unit: .s) == 1, "seconds round, minimum 1")
-check(TranslateDisplayTime.storedMs(value: 0, unit: .s) == 1000 && TranslateDisplayTime.storedMs(value: 0, unit: .ms) == 100, "unit minimums")
-check(TranslateDisplayTime.storedMs(value: 999_999, unit: .ms) == 600_000 && TranslateDisplayTime.storedMs(value: 9_999, unit: .s) == 600_000, "maximum is 600000 ms")
-check(TranslateDisplayTime.storedMs(value: 7, unit: .never) == 0, "never stores 0")
-
-// Gemini: action ids, prompts, request body, response parsing, error mapping (mirrors crates/app/src/ai.rs tests).
-UIStrings.language = .vi
-check(GeminiAction(rawValue: "add_diacritics") == .addDiacritics, "add_diacritics id maps to its action")
-check(GeminiAction(rawValue: "rewrite_shorter") == .rewriteShorter, "rewrite_shorter id maps to its action")
-check(GeminiAction(rawValue: "translate") == .translate, "translate id maps to its action")
-check(GeminiAction(rawValue: "nope") == nil, "unknown action id is rejected")
-let prompts = GeminiAction.allCases.map(\.systemPrompt)
-check(prompts.count == 6, "six Gemini actions")
-check(prompts.allSatisfy { $0.contains("ONLY") }, "every prompt asks for only the result")
-check(Set(prompts).count == prompts.count, "every action has its own prompt")
-check(GeminiAction.rewriteFriendly.loadingKey == "actions.loading.rewrite", "rewrite tones share one loading text")
-check(GeminiAction.rewriteFormal.loadingKey == GeminiAction.rewriteShorter.loadingKey, "all tones share the loading key")
-check(GeminiAction.addDiacritics.loadingKey == "actions.loading.add_diacritics", "add diacritics has its own loading text")
-check(GeminiAction.allCases.allSatisfy { UIStrings.tr($0.loadingKey) != $0.loadingKey }, "every loading text exists in UIStrings")
-if let body = try? JSONSerialization.data(withJSONObject: Gemini.requestBody(action: .addDiacritics, text: "tieng viet")),
-   let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] {
-    let system = ((json["systemInstruction"] as? [String: Any])?["parts"] as? [[String: Any]])?.first?["text"] as? String
-    check(system?.contains("tone and vowel marks") == true, "request carries the system prompt")
-    let content = (json["contents"] as? [[String: Any]])?.first
-    check(content?["role"] as? String == "user", "request content role is user")
-    check((content?["parts"] as? [[String: Any]])?.first?["text"] as? String == "tieng viet", "request carries the text")
-    check((json["generationConfig"] as? [String: Any])?["temperature"] as? Double == 0.2, "request temperature is 0.2")
-} else {
-    check(false, "request body is valid JSON")
-}
-func geminiParse(_ json: String) -> (text: String?, error: String?) {
-    do { return (try Gemini.parse(Data(json.utf8)), nil) } catch { return (nil, error.localizedDescription) }
-}
-check(geminiParse(#"{"candidates":[{"content":{"parts":[{"text":"thinking","thought":true},{"text":"  Xin chào\nbạn  "}]}}]}"#).text == "Xin chào\nbạn", "response skips thought parts and trims")
-check(geminiParse(#"{"candidates":[]}"#).error == UIStrings.tr("gemini.error.noContent"), "no candidates is an error")
-check(geminiParse(#"{"promptFeedback":{"blockReason":"SAFETY"}}"#).error == UIStrings.tr("gemini.error.refused"), "blocked prompt is refused")
-check(geminiParse("not json").error == UIStrings.tr("gemini.error.invalidResponse"), "invalid JSON is an error")
-check(Gemini.httpError(status: 429, body: Data()).message == UIStrings.tr("gemini.error.quota"), "429 is a quota error")
-check(Gemini.httpError(status: 403, body: Data()).message == UIStrings.tr("gemini.error.invalidKey"), "403 is an invalid key error")
-check(Gemini.httpError(status: 500, body: Data(#"{"error":{"message":"boom"}}"#.utf8)).message.hasSuffix(": boom"), "other statuses show Gemini's message")
-check(Gemini.httpError(status: 502, body: Data()).message.hasSuffix(": HTTP 502"), "other statuses without a body show the status")
+// HotkeyCapture: chords as the Rust core reads them.
+check(HotkeyCapture.capture(keycode: 0, control: true, option: false, shift: false, command: false) == .chord("ctrl+a"), "Control+A builds ctrl+a")
+check(HotkeyCapture.capture(keycode: 0, control: false, option: false, shift: false, command: true) == .chord("win+a"), "Command is win")
+check(HotkeyCapture.capture(keycode: 0, control: false, option: false, shift: false, command: false) == .needsModifier, "bare letter needs a modifier")
+check(HotkeyCapture.capture(keycode: 122, control: false, option: false, shift: false, command: false) == .chord("f1"), "F1 alone is allowed")
+check(HotkeyCapture.capture(keycode: 49, control: true, option: true, shift: false, command: false) == .chord("ctrl+alt+space"), "Space with two modifiers")
+check(HotkeyCapture.capture(keycode: 36, control: true, option: false, shift: false, command: false) == .badKey, "Return is not bindable")
+check(HotkeyCapture.capture(keycode: 18, control: false, option: true, shift: true, command: false) == .chord("alt+shift+1"), "modifier order is ctrl alt shift win")
+check(HotkeyCapture.labels("ctrl+alt+t") == ["⌃", "⌥", "T"], "labels use symbols")
 
 // Editable focus decision (the Accessibility reads themselves need a Mac with a focused app).
 check(EditableField.isEditable(.init(role: "AXTextField")), "a text field is editable")
@@ -150,26 +94,32 @@ check(composedPair.map { Array($0.unicodeScalars) } == Array("Ti\u{00E9}ng".unic
 check(CodeConvert.transform("Hello 123!", id: "convert") == "Hello 123!", "ASCII is untouched by the conversion")
 check(CodeConvert.transform("Đường xa", id: "strip_marks") == "Duong xa", "strip marks through the core")
 check(CodeConvert.transform("x", id: "nope") == nil, "unknown text tool is rejected")
-check(UIStrings.tr("actions.loading.text") != "actions.loading.text", "text tool loading text exists in UIStrings")
 
-// New settings: defaults come from the core, and both fields survive a save.
-check(EVSettings.defaults.translateProvider == .google, "translate provider defaults to Google")
-check(EVSettings.defaults.actionHotkey == "ctrl+alt+a", "action hotkey defaults to ctrl+alt+a")
-let actionDir = FileManager.default.temporaryDirectory
-    .appendingPathComponent("evkit-check-actions-\(UUID().uuidString)").path
+// Legacy translate & action keys in config.toml load cleanly and are removed on save.
+let legacyDir = FileManager.default.temporaryDirectory
+    .appendingPathComponent("evkit-check-legacy-\(UUID().uuidString)").path
 do {
-    try FileManager.default.createDirectory(atPath: actionDir, withIntermediateDirectories: true)
-    var settings = EVSettings.defaults
-    settings.translateProvider = .gemini
-    settings.actionHotkey = "ctrl+alt+g"
-    try SettingsStore.save(directory: actionDir, settings: settings, macros: [:])
-    let loaded = try SettingsStore.load(directory: actionDir)
-    check(loaded.settings.translateProvider == .gemini, "translate provider round-trips through core")
-    check(loaded.settings.actionHotkey == "ctrl+alt+g", "action hotkey round-trips through core")
+    try FileManager.default.createDirectory(atPath: legacyDir, withIntermediateDirectories: true)
+    let legacyConfig = """
+    translate_hotkey = "ctrl+alt+t"
+    translate_action = "copy"
+    translate_provider = "gemini"
+    translate_popup_ms = 5000
+    action_hotkey = "ctrl+alt+a"
+    quick_telex = true
+    """
+    try legacyConfig.write(toFile: "\(legacyDir)/config.toml", atomically: true, encoding: .utf8)
+    let loaded = try SettingsStore.load(directory: legacyDir)
+    check(loaded.settings.quickTelex == true, "legacy config loads settings")
+    try SettingsStore.save(directory: legacyDir, settings: loaded.settings, macros: loaded.macros)
+    let saved = try String(contentsOfFile: "\(legacyDir)/config.toml", encoding: .utf8)
+    for key in ["translate_hotkey", "translate_action", "translate_provider", "translate_popup_ms", "action_hotkey"] {
+        check(!saved.contains(key), "saved config removes legacy key \(key)")
+    }
 } catch {
-    check(false, "action settings round-trip threw: \(error)")
+    check(false, "legacy config round-trip threw: \(error)")
 }
-try? FileManager.default.removeItem(atPath: actionDir)
+try? FileManager.default.removeItem(atPath: legacyDir)
 
 runMiscChecks()
 runOmniboxChecks()
