@@ -31,6 +31,7 @@ public final class AppState: ObservableObject {
     @Published public var secureHolder: String?
     @Published public var lastApp: RunningAppInfo?
     @Published public var autostart = LaunchAgent.isInstalled
+    @Published public var autostartRequiresApproval = LaunchAgent.requiresApproval
 
     public var configDir: String { SettingsStore.defaultDirectory }
     public var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
@@ -54,6 +55,8 @@ public final class AppState: ObservableObject {
         guard core == nil, let session = CoreSession(directory: configDir) else { return }
         core = session
         reload()
+        LaunchAgent.migrateLegacyIfNeeded()
+        refreshAutostart()
         isEnglish = session.isEnglish
 
         let monitor = SecureInputMonitor(core: session) { holder in
