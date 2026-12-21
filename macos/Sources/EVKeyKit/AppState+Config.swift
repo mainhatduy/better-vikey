@@ -38,8 +38,8 @@ public extension AppState {
     }
 
     func setAutostart(_ on: Bool) throws {
+        defer { refreshAutostart() }
         try LaunchAgent.set(on)
-        refreshAutostart()
     }
 
     func openLoginItemsSettings() {

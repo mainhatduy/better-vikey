@@ -55,6 +55,7 @@ public final class AppState: ObservableObject {
         guard core == nil, let session = CoreSession(directory: configDir) else { return }
         core = session
         reload()
+        LaunchAgent.migrateLegacyIfNeeded()
         refreshAutostart()
         isEnglish = session.isEnglish
 

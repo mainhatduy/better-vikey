@@ -63,6 +63,7 @@ enum LaunchAgent {
     /// Legacy LaunchAgent labels that may exist from earlier Better-ViKey or upstream EVKey builds.
     static let legacyPlistNames = [
         "\(ForegroundWatcher.ownBundleID).plist",
+        "com.chrisnguyen.evkey.plist",
         "com.evkey.EVKey.plist",
         "com.lamquangminh.evkey.plist",
     ]
@@ -91,11 +92,46 @@ enum LaunchAgent {
         SMAppServiceBackend().openSystemSettings()
     }
 
+    static func migrateLegacyIfNeeded() {
+        migrateLegacyIfNeeded(
+            backend: SMAppServiceBackend(),
+            launchAgentsDirectory: defaultLaunchAgentsDirectory,
+            isAppBundle: Bundle.main.bundleURL.pathExtension == "app",
+            currentXPCServiceName: ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"],
+            runLaunchctl: runLaunchctlCommand
+        )
+    }
+
+    static func migrateLegacyIfNeeded(
+        backend: LoginItemBackend,
+        launchAgentsDirectory: URL,
+        isAppBundle: Bool = Bundle.main.bundleURL.pathExtension == "app",
+        currentXPCServiceName: String? = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"],
+        fileManager: FileManager = .default,
+        runLaunchctl: ([String]) -> Void
+    ) {
+        guard isAppBundle else { return }
+        let legacyURL = launchAgentsDirectory.appendingPathComponent("\(label).plist")
+        guard fileManager.fileExists(atPath: legacyURL.path) else { return }
+
+        removeLegacyLaunchAgents(
+            in: launchAgentsDirectory,
+            currentXPCServiceName: currentXPCServiceName,
+            fileManager: fileManager,
+            runLaunchctl: runLaunchctl
+        )
+        let current = backend.status
+        if current == .notRegistered || current == .notFound {
+            try? backend.register()
+        }
+    }
+
     static func set(_ on: Bool) throws {
         try set(
             on,
             backend: SMAppServiceBackend(),
             launchAgentsDirectory: defaultLaunchAgentsDirectory,
+            currentXPCServiceName: ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"],
             runLaunchctl: runLaunchctlCommand
         )
     }
@@ -104,15 +140,26 @@ enum LaunchAgent {
         _ on: Bool,
         backend: LoginItemBackend,
         launchAgentsDirectory: URL,
+        currentXPCServiceName: String? = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"],
         runLaunchctl: ([String]) -> Void
     ) throws {
         // Always clean up legacy LaunchAgent plists and disabled overrides so launchd never runs a stale binary
         // or races SMAppService.mainApp with a duplicate instance at login.
-        removeLegacyLaunchAgents(in: launchAgentsDirectory, runLaunchctl: runLaunchctl)
+        removeLegacyLaunchAgents(
+            in: launchAgentsDirectory,
+            currentXPCServiceName: currentXPCServiceName,
+            runLaunchctl: runLaunchctl
+        )
 
         if on {
             if backend.status != .enabled {
-                try backend.register()
+                do {
+                    try backend.register()
+                } catch {
+                    if backend.status != .requiresApproval {
+                        throw error
+                    }
+                }
             }
         } else {
             let current = backend.status
@@ -138,6 +185,7 @@ enum LaunchAgent {
     @discardableResult
     static func removeLegacyLaunchAgents(
         in directory: URL,
+        currentXPCServiceName: String? = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"],
         fileManager: FileManager = .default,
         runLaunchctl: ([String]) -> Void
     ) -> [URL] {
@@ -148,9 +196,11 @@ enum LaunchAgent {
             let url = directory.appendingPathComponent(name)
             guard fileManager.fileExists(atPath: url.path) else { continue }
             let plistLabel = (name as NSString).deletingPathExtension
-            runLaunchctl(["bootout", "\(domain)/\(plistLabel)"])
-            runLaunchctl(["enable", "\(domain)/\(plistLabel)"])
             try? fileManager.removeItem(at: url)
+            if currentXPCServiceName != plistLabel {
+                runLaunchctl(["bootout", "\(domain)/\(plistLabel)"])
+            }
+            runLaunchctl(["enable", "\(domain)/\(plistLabel)"])
             removed.append(url)
         }
         return removed
