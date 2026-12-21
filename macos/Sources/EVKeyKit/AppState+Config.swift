@@ -32,9 +32,18 @@ public extension AppState {
         reload()
     }
 
+    func refreshAutostart() {
+        autostart = LaunchAgent.isInstalled
+        autostartRequiresApproval = LaunchAgent.requiresApproval
+    }
+
     func setAutostart(_ on: Bool) throws {
         try LaunchAgent.set(on)
-        autostart = LaunchAgent.isInstalled
+        refreshAutostart()
+    }
+
+    func openLoginItemsSettings() {
+        LaunchAgent.openLoginItemsSettings()
     }
 
     func openConfigDir() {

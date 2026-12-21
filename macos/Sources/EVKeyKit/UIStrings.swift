@@ -100,6 +100,10 @@ public enum UIStrings {
         "system.generalHeading": ("Chung", "General"),
         "system.uiLanguage": ("Ngôn ngữ", "Language"),
         "system.launchAtLogin": ("Mở khi đăng nhập", "Start at login"),
+        "system.launchAtLogin.requiresApproval": (
+            "Cần cho phép Better-ViKey trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập.",
+            "Allow Better-ViKey in System Settings > General > Login Items."
+        ),
         "system.speakOnSwitch": ("Âm thanh khi chuyển chế độ", "Sound on mode switch"),
         "system.soundMode.off": ("Tắt", "Off"),
         "system.soundMode.single": ("1 âm chung (VI & EN)", "Single (VI & EN)"),

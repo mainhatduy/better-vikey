@@ -153,6 +153,7 @@ runMiscChecks()
 runOmniboxChecks()
 runSpotlightChecks()
 runSwitchSoundChecks()
+runLaunchAgentChecks()
 
 if failures > 0 {
     print("\(failures) check(s) failed")

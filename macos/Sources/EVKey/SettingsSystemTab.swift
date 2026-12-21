@@ -28,9 +28,31 @@ struct SettingsSystemTab: View {
                     UIStrings.tr("system.launchAtLogin"),
                     isOn: Binding(
                         get: { state.autostart },
-                        set: { value in state.perform { try state.setAutostart(value) } }
+                        set: { value in
+                            state.perform {
+                                try state.setAutostart(value)
+                                if value && state.autostartRequiresApproval {
+                                    promptLoginItemsApproval(openSettings: state.openLoginItemsSettings)
+                                }
+                            }
+                        }
                     )
                 )
+
+                if state.autostartRequiresApproval {
+                    HStack(alignment: .center, spacing: Space.sm) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text(UIStrings.tr("system.launchAtLogin.requiresApproval"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(UIStrings.tr("common.openSettings")) {
+                            state.openLoginItemsSettings()
+                        }
+                        .controlSize(.small)
+                    }
+                }
 
                 Picker(UIStrings.tr("system.speakOnSwitch"), selection: state.binding(\.toggleSoundMode)) {
                     Text(UIStrings.tr("system.soundMode.off")).tag(ToggleSoundMode.off)
@@ -95,6 +117,23 @@ struct SettingsSystemTab: View {
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)
+        .onAppear { state.refreshAutostart() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            state.refreshAutostart()
+        }
+    }
+}
+
+@MainActor
+private func promptLoginItemsApproval(openSettings: () -> Void) {
+    let alert = NSAlert()
+    alert.messageText = UIStrings.tr("system.launchAtLogin")
+    alert.informativeText = UIStrings.tr("system.launchAtLogin.requiresApproval")
+    alert.alertStyle = .informational
+    alert.addButton(withTitle: UIStrings.tr("common.openSettings"))
+    alert.addButton(withTitle: UIStrings.tr("common.cancel"))
+    if alert.runModal() == .alertFirstButtonReturn {
+        openSettings()
     }
 }
 
