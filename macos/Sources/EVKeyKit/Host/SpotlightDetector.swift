@@ -90,6 +90,10 @@ public final class SpotlightDetector {
     private var launchObserver: NSObjectProtocol?
     private var terminateObserver: NSObjectProtocol?
 
+    var currentGeneration: UInt64 {
+        state.withLock { $0.generation }
+    }
+
     func start(core: CoreSession? = nil, onTransition: ((RunningAppInfo?, UInt64) -> Void)? = nil) {
         state.withLock {
             $0.core = core

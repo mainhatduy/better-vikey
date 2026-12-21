@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use evkey_engine::convert;
 use evkey_engine::hotkey::parse_hotkey;
-use evkey_engine::settings::{self, Loaded, Settings};
+use evkey_engine::settings::{self, Loaded, Settings, ToggleSoundMode};
 use serde::{Deserialize, Serialize};
 
 use crate::session::{KeyInput, Mods, Resend, Session};
@@ -187,6 +187,25 @@ pub unsafe extern "C" fn evkey_session_toggle(session: *mut Session) {
     })
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn evkey_session_toggle_sound_mode(session: *mut Session) -> u8 {
+    guard(0, || {
+        unsafe { session.as_ref() }
+            .map(|s| ToggleSoundMode::from_u8(s.settings().toggle_sound_mode as u8) as u8)
+            .unwrap_or(0)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn evkey_session_toggle_sound_on_app_switch(session: *mut Session) -> bool {
+    guard(false, || unsafe { session.as_ref() }.is_some_and(|s| s.settings().toggle_sound_on_app_switch))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn evkey_toggle_sound_mode_clamp(mode: u8) -> u8 {
+    ToggleSoundMode::from_u8(mode) as u8
+}
+
 /// `%APPDATA%\EVKey` or `~/Library/Application Support/EVKey`; `NULL` if unknown. Free with `evkey_string_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn evkey_default_dir() -> *mut c_char {
@@ -224,10 +243,21 @@ pub unsafe extern "C" fn evkey_settings_save_json(dir_utf8: *const c_char, json_
         let err = |msg: String| into_c_string(msg);
         let Some(dir) = (unsafe { dir_arg(dir_utf8) }) else { return err("no settings directory".into()) };
         let Some(json) = (unsafe { str_arg(json_utf8) }) else { return err("invalid JSON argument".into()) };
-        let doc: SettingsDoc = match serde_json::from_str(json) {
+        let raw_json: serde_json::Value = match serde_json::from_str(json) {
+            Ok(v) => v,
+            Err(e) => return err(format!("settings JSON: {e}")),
+        };
+        let mut doc: SettingsDoc = match serde_json::from_value(raw_json.clone()) {
             Ok(d) => d,
             Err(e) => return err(format!("settings JSON: {e}")),
         };
+        let has_toggle_sound_mode = raw_json
+            .get("settings")
+            .and_then(|s| s.as_object())
+            .is_some_and(|s| s.contains_key("toggle_sound_mode"));
+        if !has_toggle_sound_mode && doc.settings.toggle_sound {
+            doc.settings.toggle_sound_mode = ToggleSoundMode::PerLanguage;
+        }
         if let Err(e) = parse_hotkey(&doc.settings.toggle_hotkey) {
             return err(format!("Phím tắt không hợp lệ: {e}"));
         }
@@ -340,6 +370,52 @@ mod tests {
             assert!(header.contains(&format!("{name}(")), "header is missing {name}");
             exported += 1;
         }
-        assert_eq!(exported, 15, "update the header test when adding or removing exports");
+        assert_eq!(exported, 18, "update the header test when adding or removing exports");
+    }
+
+    #[test]
+    fn toggle_sound_ffi_clamps_and_reads_session() {
+        assert_eq!(evkey_toggle_sound_mode_clamp(0), 0);
+        assert_eq!(evkey_toggle_sound_mode_clamp(1), 1);
+        assert_eq!(evkey_toggle_sound_mode_clamp(2), 2);
+        assert_eq!(evkey_toggle_sound_mode_clamp(3), 0);
+        assert_eq!(evkey_toggle_sound_mode_clamp(255), 0);
+
+        let dir = std::env::temp_dir().join(format!("evkey-ffi-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            "toggle_sound_mode = \"single\"\ntoggle_sound_on_app_switch = true\n",
+        )
+        .unwrap();
+        let c = CString::new(dir.to_str().unwrap()).unwrap();
+        unsafe {
+            let s = evkey_session_new(c.as_ptr());
+            assert!(!s.is_null());
+            assert_eq!(evkey_session_toggle_sound_mode(s), 1);
+            assert!(evkey_session_toggle_sound_on_app_switch(s));
+            evkey_session_free(s);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_json_preserves_legacy_toggle_sound_when_mode_omitted() {
+        let dir = std::env::temp_dir().join(format!("evkey-ffi-legacy-sound-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let c_dir = CString::new(dir.to_str().unwrap()).unwrap();
+        let mut settings_val = serde_json::to_value(Settings { toggle_sound: true, ..Settings::default() }).unwrap();
+        settings_val.as_object_mut().unwrap().remove("toggle_sound_mode");
+        let payload = serde_json::json!({ "settings": settings_val, "macros": {} });
+        let c_json = CString::new(payload.to_string()).unwrap();
+        unsafe {
+            let err = evkey_settings_save_json(c_dir.as_ptr(), c_json.as_ptr());
+            assert!(err.is_null(), "save_json returned error");
+        }
+        let loaded = settings::load(&dir).unwrap();
+        assert_eq!(loaded.settings.toggle_sound_mode, ToggleSoundMode::PerLanguage);
+        assert!(loaded.settings.toggle_sound);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

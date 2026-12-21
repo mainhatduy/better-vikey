@@ -22,6 +22,7 @@ let package = Package(
             name: "EVKeyKit",
             dependencies: ["CEVKeyCore"],
             path: "Sources/EVKeyKit",
+            resources: [.process("Resources")],
             linkerSettings: [
                 .unsafeFlags(["-L\(repoRoot)/target/release"]),
                 .linkedLibrary("evkey_core"),

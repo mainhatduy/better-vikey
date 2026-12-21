@@ -46,6 +46,9 @@ void evkey_session_set_secure(EvSession *session, bool on);
 bool evkey_session_is_english(EvSession *session);
 void evkey_session_set_english(EvSession *session, bool on);
 void evkey_session_toggle(EvSession *session);
+uint8_t evkey_session_toggle_sound_mode(EvSession *session);
+bool evkey_session_toggle_sound_on_app_switch(EvSession *session);
+uint8_t evkey_toggle_sound_mode_clamp(uint8_t mode);
 
 char *evkey_default_dir(void);
 char *evkey_settings_load_json(const char *dir_utf8);

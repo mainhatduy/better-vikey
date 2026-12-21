@@ -10,7 +10,7 @@ import Foundation
 final class EventTapHost {
     private let core: CoreSession
     private let secure: SecureInputMonitor
-    private let onHotkeyToggle: () -> Void
+    private let onHotkeyToggle: (Bool) -> Void
     private let onAccessibility: (Bool) -> Void
     private let omnibox: ChromeOmniboxDetector
     private let spotlight: SpotlightDetector
@@ -23,7 +23,7 @@ final class EventTapHost {
         secure: SecureInputMonitor,
         omnibox: ChromeOmniboxDetector,
         spotlight: SpotlightDetector,
-        onHotkeyToggle: @escaping () -> Void,
+        onHotkeyToggle: @escaping (Bool) -> Void,
         onAccessibility: @escaping (Bool) -> Void
     ) {
         self.core = core
@@ -159,7 +159,7 @@ final class EventTapHost {
         if down { secure.checkOnKeyDown() }
 
         let reaction = core.onKey(vk: vk, down: down, mods: mods, capsLock: capsLock)
-        if reaction.hotkeyToggled { onHotkeyToggle() }
+        if reaction.hotkeyToggled { onHotkeyToggle(core.isEnglish) }
         if let edit = reaction.edit {
             guard !IsSecureEventInputEnabled() else {
                 core.mouseClick()

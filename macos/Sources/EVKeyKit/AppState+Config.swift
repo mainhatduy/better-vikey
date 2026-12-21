@@ -4,6 +4,7 @@ import Foundation
 public extension AppState {
     /// Writes `settings` and keeps the macros currently on disk.
     func saveSettings() throws {
+        settings.toggleSound = settings.toggleSoundMode != .off
         let current = try SettingsStore.load(directory: configDir)
         try SettingsStore.save(directory: configDir, settings: settings, macros: current.macros)
         macros = current.macros
