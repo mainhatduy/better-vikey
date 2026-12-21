@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.0.5
+
+### Tiếng Việt
+
+- Thêm âm báo chuyển đổi Việt/Anh trong *Cài đặt → Hệ thống*. Có 3 chế độ: **Tắt** (mặc định), **1 âm chung (VI & EN)**, **Âm riêng (VI / EN)**.
+- Thêm nút **Nghe thử** trong Cài đặt. Thêm tùy chọn **Phát khi tự chuyển theo ứng dụng** (mặc định tắt) cho cả Spotlight.
+- Giữ tương thích ngược với `config.toml` và file sao lưu cũ (`toggle_sound = true` tự ánh xạ sang âm riêng khi thiếu `toggle_sound_mode`).
+
+### English
+
+- Add Vietnamese/English switch sounds in *Settings → System*. Modes: **Off** (default), **Single (VI & EN)**, and **Separate (VI / EN)** with non-verbal acoustic cues.
+- Add inline preview buttons in Settings and an optional **Play on automatic app switch** toggle (default off) covering workspace apps and Spotlight.
+- Preserve backward compatibility with older `config.toml` files and config backups (`toggle_sound = true` maps to `per_language` when config omits `toggle_sound_mode`).
+
 ## v0.0.4
 
 ### Tiếng Việt
