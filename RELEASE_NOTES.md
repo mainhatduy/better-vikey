@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.0.6
+
+### Tiếng Việt
+
+- Chuyển tính năng **Mở khi đăng nhập** sang `SMAppService.mainApp` của macOS 13+. Sửa lỗi không tự chạy sau khi khởi động lại do plist cũ trỏ sai đường dẫn.
+- Tự động dọn `~/Library/LaunchAgents/com.mainhatduy.bettervikey.plist` cũ khi mở app và đăng ký lại mục đăng nhập mới.
+- Đồng bộ trạng thái bật/tắt thật từ Cài đặt hệ thống. Hiện hướng dẫn song ngữ khi macOS yêu cầu xác nhận mục đăng nhập.
+
+### English
+
+- Migrate **Start at login** to macOS 13+ `SMAppService.mainApp` to fix auto-start failures after reboot caused by stale plist binary paths.
+- Automatically migrate legacy `~/Library/LaunchAgents/com.mainhatduy.bettervikey.plist` entries on app start and register the current app bundle.
+- Sync real login-item status from System Settings and show a bilingual approval notice when macOS reports `.requiresApproval`.
+
 ## v0.0.5
 
 ### Tiếng Việt
